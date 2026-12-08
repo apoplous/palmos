@@ -1,0 +1,37 @@
+PASS engine loads Palmos 
+PASS library ready flag in gmem 
+PASS play: sound, the position moves with Palmos' tempo (140) peak 0.927550 qn 4.679111
+PASS standalone: Palmos switched to its own tempo and meter 
+PASS stop returns to the start 
+PASS fresh project is not modified 
+PASS a click in Palmos makes it modified 
+PASS dropped file on channel 2 
+PASS save project 
+PASS not modified after save 
+PASS new project 
+PASS new project: the step is gone 
+PASS load project 
+PASS loaded: the step is back 
+PASS loaded: channel 2 has its sample file again 
+PASS not a project -> error tests/Palmos.jsfx is not a Palmos project
+PASS Palmos sees the standalone as its helper 
+PASS EXPORT request reaches the host 23 events, 4.000000 qn
+PASS channel names survived save + load (strings in the state) Kick,my clap,Clap,Hat,Open Hat,808,
+PASS   only once 
+PASS write .mid tests/Palmos.jsfx is not a Palmos project
+PASS   .mid: header, 2 tracks, notes tracks 2 note-ons ~24
+PASS   per channel: tempo track + one per channel with notes 7 tracks
+PASS library slot written to PalmosLibrary.txt # Palmos pattern library - written by Palmos Standalone / Palmos_Helpe
+PASS a second engine reads the library file back 
+PASS export pattern x2 + 1 s tail: length 4.428571 s, wanted 4.428571
+PASS   24-bit, has sound, progress reported peak 0.920786, render 0.785331 s
+PASS stems: main file written, silent outputs left out 
+PASS cancel stops and removes the file cancelled
+PASS song: 3 blocks = 12 quarter notes, song mode on 12.000000
+PASS export song: length = song + tail, has the beat of A 5.642875
+PASS pattern export with song mode on renders only the current pattern (B, empty) 2.214292 s, peak 0.000000
+PASS MET on: an export of the empty pattern is still silent (no clicks in files) peak 0.000000
+PASS   while playing the clicks are heard peak 1.018003
+PASS   MET off again 
+PASS 0.1.0 project: Palmos takes 97.5 BPM and 7/8 as its own 97.500000 7/8
+FAILS: 0

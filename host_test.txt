@@ -1,0 +1,23 @@
+PASS Palmos.jsfx loads and compiles in ysfx 
+PASS name / outputs Palmos Step Sequencer v0.9.0 [apoplous], outputs 16
+PASS @gfx size 1100 x 790 1100x790
+PASS @init ran: demo kit has 6 channels 6.000000
+PASS silent while stopped 
+PASS offline render: sound comes out peak 0.931408 rms 0.221913
+info 159 attacks, 134 off the 1/16 grid (rolls are off the grid on purpose; timing is compared with the reference interpreter by compare_reference.py)
+PASS kick on the first beat of each of the 4 bars 
+PASS UI draws into the frame buffer mean level 40.923346
+PASS layout variables readable UIS 1.000000 sw 51.000000
+PASS mouse click turns a step on (kick, step 5) 
+PASS Ctrl+Z (code 26 from the host) undoes it 
+PASS note: plain ysfx Ctrl+Z would not reach Palmos as 26 (host must translate) 
+PASS Ctrl+Y (25) redoes it 
+PASS gfx_showmenu reaches the host !Sampler|MIDI out||>Built-in sound|>Kicks|Kick|Kick Punch|<K
+PASS menu answer applied: channel 1 is now Kick Punch (built-in 7) 
+PASS dropped WAV loads into channel 2 P_HASFILE 1.000000
+PASS state saves 4725 bytes
+PASS state loads into a fresh Palmos: same steps and sounds 
+PASS host heartbeat in gmem -> Palmos sees a helper 
+PASS pattern saved in Palmos arrives in gmem for the host to write to disk stamp 1796755998.000000 save requests 1.000000
+PASS offline render speed 1 min of audio in 3.867000 s (15.515904x real time)
+FAILS: 0

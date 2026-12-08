@@ -1,0 +1,5 @@
+PASS Palmos.exe is running after 12 s
+INFO window title: untitled  -  Palmos 0.1.2
+INFO screen 1024 x 768
+PASS closes when asked (exit code 0)
+PASS Palmos.ini written next to the exe (portable)
