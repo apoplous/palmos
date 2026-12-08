@@ -1,0 +1,36 @@
+diff --git a/sources/ysfx_api_file.cpp b/sources/ysfx_api_file.cpp
+index d4305e5..aa2ec2d 100644
+--- a/sources/ysfx_api_file.cpp
++++ b/sources/ysfx_api_file.cpp
+@@ -361,8 +361,29 @@ uint32_t ysfx_serializer_t::mem(uint32_t offset, uint32_t length)
+ 
+ uint32_t ysfx_serializer_t::string(std::string &str)
+ {
+-    // TODO implement me; docs claim support in Reaper 4.59+ but it seems
+-    //   non-working (as of Reaper 6.40)
++    // Palmos Standalone patch: strings in the serialized state, stored as a 32-bit little-endian length + the bytes
++    if (m_write == 1) {
++        uint32_t n = (uint32_t)str.size();
++        uint8_t buf[4] = {(uint8_t)(n & 0xff), (uint8_t)((n >> 8) & 0xff), (uint8_t)((n >> 16) & 0xff), (uint8_t)((n >> 24) & 0xff)};
++        m_buffer->append((char *)buf, 4);
++        m_buffer->append(str);
++        return n;
++    }
++    else if (m_write == 0) {
++        str.clear();
++        if (m_pos + 4 > m_buffer->size()) {
++            m_pos = m_buffer->size();
++            return 0;
++        }
++        const uint8_t *p = (const uint8_t *)&(*m_buffer)[m_pos];
++        size_t n = (size_t)p[0] | ((size_t)p[1] << 8) | ((size_t)p[2] << 16) | ((size_t)p[3] << 24);
++        m_pos += 4;
++        if (n > m_buffer->size() - m_pos)
++            n = m_buffer->size() - m_pos;
++        str.assign(&(*m_buffer)[m_pos], n);
++        m_pos += n;
++        return (uint32_t)n;
++    }
+     return 0;
+ }
+ 
