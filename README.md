@@ -17,6 +17,7 @@ Current version: **v0.8.0** · [apoplous.tech](https://apoplous.tech)
 | `test/` | An EEL2 interpreter in Python and the tests for every version |
 | `test/fixtures/` | Older versions, used to test that old projects still load |
 | `media/` | Screenshots and audio examples |
+| `standalone/` | Work in progress: a portable Windows program that runs Palmos without REAPER |
 
 ## Installation
 
