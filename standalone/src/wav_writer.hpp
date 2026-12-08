@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Dimitris (apoplous.tech)
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Minimal WAV writer: 16 / 24-bit PCM, interleaved float input, header patched on close.
 #pragma once
 #include <cmath>

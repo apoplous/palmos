@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Dimitris (apoplous.tech)
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Palmos inside ysfx: headless compatibility test.
 // Loads Palmos.jsfx with the ysfx library, plays it with a host transport, renders audio offline to WAV,
 // draws the UI into a frame buffer, drives it with mouse / keys / menus / dropped files,

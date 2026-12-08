@@ -8,6 +8,10 @@ desc:Palmos Step Sequencer v0.8.1 [apoplous]
 // per-channel EQ / drive / compressor (sidechain) / humanize, shared plate reverb + tempo delay,
 // song mode, fills, grooves, key / scale lock, round robin, per-step decay / start,
 // undo / redo, pattern presets + library (shared on disk through Palmos_Helper), 20 built-in sounds.
+//
+// Copyright (C) 2026 Dimitris (apoplous.tech)
+// SPDX-License-Identifier: GPL-3.0-or-later
+// This program is free software under the GNU General Public License v3 or later; see LICENSE.
 
 slider1:0<0,100,1>-Swing (%)
 slider2:0<-30,6,0.1>-Master (dB)

@@ -17,7 +17,7 @@ Step sequencer και sampler για το REAPER (JSFX), φτιαγμένο γι
 | `test/` | Interpreter EEL2 σε Python και οι δοκιμές κάθε έκδοσης |
 | `test/fixtures/` | Παλιές εκδόσεις, για τις δοκιμές συμβατότητας των projects |
 | `media/` | Screenshots και δείγματα ήχου |
-| `standalone/` | Σε εξέλιξη: portable πρόγραμμα για Windows που τρέχει το Palmos χωρίς REAPER |
+| `standalone/` | Palmos Standalone: portable πρόγραμμα για Windows που τρέχει το Palmos χωρίς REAPER |
 
 ## Εγκατάσταση
 
@@ -60,4 +60,10 @@ python3 t_v08_undo.py
 | v0.6.0 | EQ, drive, compressor, humanize, reverb, delay, RANDOM BEAT |
 | v0.5.0 | Οδηγός χρήσης, TIPS, εξαγωγή σε MIDI |
 
-© apoplous.tech. Ιδιωτικό repository, όλα τα δικαιώματα διατηρούνται.
+## Άδεια
+
+Το Palmos είναι ελεύθερο λογισμικό με άδεια GNU GPL v3 ή νεότερη: μπορείς να το χρησιμοποιείς, να το αλλάζεις και να το μοιράζεσαι, αρκεί ό,τι μοιράζεσαι να μένει κι αυτό ανοιχτό. Δεν συνοδεύεται από καμία εγγύηση. Δες το [LICENSE](LICENSE) και, για τις βιβλιοθήκες του standalone, το [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+Λήψη: από τα [Releases](../../releases). Η πολιτική ψηφιακής υπογραφής και το απόρρητο: [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md).
+
+© 2026 apoplous.tech

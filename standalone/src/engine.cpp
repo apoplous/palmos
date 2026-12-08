@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Dimitris (apoplous.tech)
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Palmos Standalone - engine (see engine.hpp)
 #include "engine.hpp"
 #include "wav_writer.hpp"

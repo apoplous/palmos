@@ -6,7 +6,11 @@ A step sequencer and sampler for REAPER (JSFX), built for trap beats. It works l
 
 ![Palmos v0.8.0](media/palmos-v0.8.0-screen.png)
 
-Current version: **v0.8.1** · [apoplous.tech](https://apoplous.tech)
+Current version: **v0.8.1** · [apoplous.tech](https://apoplous.tech) · free software (GPL-3.0-or-later)
+
+## Download
+
+From [Releases](../../releases): `Palmos_v….jsfx` for REAPER, the optional `Palmos_Helper_v….lua` script, and `Palmos_Standalone_v….exe`, a portable Windows program that runs Palmos without REAPER (see [standalone/](standalone/)).
 
 ## Files
 
@@ -17,7 +21,7 @@ Current version: **v0.8.1** · [apoplous.tech](https://apoplous.tech)
 | `test/` | An EEL2 interpreter in Python and the tests for every version |
 | `test/fixtures/` | Older versions, used to test that old projects still load |
 | `media/` | Screenshots and audio examples |
-| `standalone/` | Work in progress: a portable Windows program that runs Palmos without REAPER |
+| `standalone/` | Palmos Standalone: a portable Windows program that runs Palmos without REAPER |
 
 ## Installation
 
@@ -60,4 +64,20 @@ python3 t_v08_undo.py
 | v0.6.0 | EQ, drive, compressor, humanize, reverb, delay, RANDOM BEAT |
 | v0.5.0 | User guide, TIPS, MIDI export |
 
-© apoplous.tech. Private repository, all rights reserved.
+## Licence
+
+Palmos is free software: you can redistribute it and / or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, version 3 or (at your option) any later version. It comes with no warranty. See [LICENSE](LICENSE).
+
+Palmos Standalone uses third-party libraries under compatible licences: see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org) *(applied for; releases are not signed until it is approved)*.
+
+- **Signed:** only `Palmos.exe`, built by GitHub Actions from this repository ([release workflow](.github/workflows/release.yml)).
+- **Team:** committer, reviewer and approver: [Dimitris (apoplous)](https://github.com/apoplous). Every signing request is approved by hand; multi-factor authentication is used on GitHub and SignPath.
+- **Privacy:** Palmos and Palmos Standalone make no network connections and send no data anywhere. Settings, projects and the pattern library are files on your computer.
+
+Details: [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md).
+
+© 2026 apoplous.tech

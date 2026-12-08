@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Dimitris (apoplous.tech)
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Palmos Standalone - engine: runs Palmos.jsfx with ysfx and plays the role REAPER and Palmos_Helper play.
 // Portable C++ (no Windows code): transport, audio processing, MIDI input, project files,
 // gmem helper protocol (heartbeat, MIDI export, pattern library file) and offline audio export.

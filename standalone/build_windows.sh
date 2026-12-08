@@ -56,6 +56,21 @@ $CXX -O2 -std=c++17 -municode -mwindows -static \
 x86_64-w64-mingw32-strip "$WORK/Palmos.exe"
 ls -la "$WORK/Palmos.exe"
 
+# licence texts of everything inside the exe (shipped with each release)
+{
+  echo "Palmos Standalone - licences of the third-party software inside Palmos.exe"
+  echo "Palmos itself: GNU General Public License v3 or later (LICENSE)."
+  for f in "ysfx (Apache-2.0)|$WORK/ysfx/LICENSE" "WDL / EEL2 / LICE|$WORK/ysfx/thirdparty/WDL/LICENSE.txt" \
+           "dr_libs|$WORK/ysfx/thirdparty/dr_libs/LICENSE" "stb|$WORK/ysfx/thirdparty/stb/LICENSE" "miniaudio|$WORK/miniaudio/LICENSE"; do
+    name=${f%%|*}; file=${f#*|}
+    printf '\n\n==============================================================================\n%s\n==============================================================================\n\n' "$name"
+    cat "$file"
+  done
+  printf '\n\n==============================================================================\nJSON for Modern C++ (MIT)\n==============================================================================\n\n'
+  sed -n '/SPDX-FileCopyrightText/,/SPDX-License-Identifier/p' "$WORK/ysfx/thirdparty/json/json.hpp" | head -5
+  echo "Licensed under the MIT License <http://opensource.org/licenses/MIT>."
+} > "$WORK/THIRD_PARTY_LICENSES.txt"
+
 # the headless tests, for a real Windows machine (CI): build/tests/*.exe
 if [ "$1" = "tests" ]; then
   mkdir -p "$WORK/tests"

@@ -8,6 +8,9 @@
 --       <REAPER resource folder>/Data/Palmos/library.txt
 --
 -- Replaces Palmos_MIDI_Export (v0.3.0 and older): remove that action and load this one.
+--
+-- Copyright (C) 2026 Dimitris (apoplous.tech)
+-- SPDX-License-Identifier: GPL-3.0-or-later
 -- Install: Actions > Show action list > New action > Load ReaScript... > pick this file.
 -- Run it once per REAPER session (or add it to a toolbar: it shows as "on" while running).
 -- Run it again to stop it.

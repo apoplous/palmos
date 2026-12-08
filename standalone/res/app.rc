@@ -19,7 +19,7 @@ BEGIN
       VALUE "FileVersion", PALMOS_STANDALONE_VERSION
       VALUE "ProductName", "Palmos"
       VALUE "ProductVersion", PALMOS_STANDALONE_VERSION
-      VALUE "LegalCopyright", "apoplous.tech"
+      VALUE "LegalCopyright", "(C) 2026 apoplous.tech - GPL-3.0-or-later"
       VALUE "OriginalFilename", "Palmos.exe"
     END
   END
