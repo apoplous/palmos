@@ -12,7 +12,7 @@ Current version: **v0.9.0** · [apoplous.tech](https://apoplous.tech) · free so
 
 ## Download and install
 
-**Direct downloads (v0.9.0):** [Palmos_v0.9.0.jsfx](https://github.com/apoplous/palmos/releases/download/palmos-0.9.0-standalone-0.1.2/Palmos_v0.9.0.jsfx) · [Palmos_Helper_v0.4.0.lua](https://github.com/apoplous/palmos/releases/download/palmos-0.9.0-standalone-0.1.2/Palmos_Helper_v0.4.0.lua) (optional) · [Palmos_Standalone_v0.1.2.exe](https://github.com/apoplous/palmos/releases/download/palmos-0.9.0-standalone-0.1.2/Palmos_Standalone_v0.1.2.exe) (Windows, runs without REAPER, see [standalone/](standalone/)) · older versions: [Releases](../../releases)
+**Direct downloads (v0.8.1):** [Palmos_v0.8.1.jsfx](https://github.com/apoplous/palmos/releases/download/palmos-0.8.1-standalone-0.1.1/Palmos_v0.8.1.jsfx) · [Palmos_Helper_v0.4.0.lua](https://github.com/apoplous/palmos/releases/download/palmos-0.8.1-standalone-0.1.1/Palmos_Helper_v0.4.0.lua) (optional) · [Palmos_Standalone_v0.1.1.exe](https://github.com/apoplous/palmos/releases/download/palmos-0.8.1-standalone-0.1.1/Palmos_Standalone_v0.1.1.exe) (Windows, runs without REAPER, see [standalone/](standalone/)) · older versions: [Releases](../../releases)
 
 ### In REAPER with ReaPack (recommended: one-click install and updates)
 
@@ -43,7 +43,7 @@ The exe is not code-signed yet (see [Code signing policy](#code-signing-policy))
 To check that your download is the file built by this repository, compare its SHA-256 with the `sha256:` value shown next to the file on the Releases page. In PowerShell:
 
 ```powershell
-Get-FileHash .\Palmos_Standalone_v0.1.2.exe -Algorithm SHA256
+Get-FileHash .\Palmos_Standalone_v0.1.1.exe -Algorithm SHA256
 ```
 
 ## Files
