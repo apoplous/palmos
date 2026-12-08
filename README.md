@@ -99,7 +99,7 @@ Palmos Standalone uses third-party libraries under compatible licences: see [THI
 
 ## Code signing policy
 
-Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org) *(applied for; releases are not signed until it is approved)*.
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org) *(planned: releases are not code-signed yet)*.
 
 - **Signed:** only `Palmos.exe` (released as `Palmos_Standalone_v….exe`), built by GitHub Actions from this repository ([release workflow](.github/workflows/release.yml)).
 - **Team:** committer, reviewer and approver: [Dimitris (apoplous)](https://github.com/apoplous). Every signing request is approved by hand; multi-factor authentication is used on GitHub and SignPath.
