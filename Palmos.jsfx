@@ -1,10 +1,11 @@
-desc:Palmos Step Sequencer v0.5.0 [apoplous]
+desc:Palmos Step Sequencer v0.6.0 [apoplous]
 //tags: sequencer drum machine sampler midi trap rolls tuplets
 //author: apoplous.tech
 //
-// Palmos v0.5.0 - step sequencer + sampler for REAPER
+// Palmos v0.6.0 - step sequencer + sampler for REAPER
 // Channel rack with per-channel sampler or MIDI out, any meter, tuplets (span + split),
-// rolls with per-hit velocity / pitch / filter-cutoff lanes, glide, choke groups, multi-out.
+// rolls with per-hit velocity / pitch / filter-cutoff lanes, glide, choke groups, multi-out,
+// per-channel EQ / drive / compressor (sidechain) / humanize, shared plate reverb + tempo delay.
 
 slider1:0<0,100,1>-Swing (%)
 slider2:0<-30,6,0.1>-Master (dB)
@@ -47,17 +48,22 @@ MAXCH = 32; MAXST = 128; MAXSUB = 16; MAXEV = 2048; NV = 64;
 TCH = 32;                       // scratch channel index used for swaps
 
 // ---------------------------------------------------------------- memory map
-GLB = 0; NGLOB = 24;              // globals (serialized)
+GLB = 0; NGLOB = 48;              // globals (serialized)
 G_NCH = 0; G_MMODE = 1; G_NUM = 2; G_DEN = 3; G_RES = 4; G_BARS = 5;
 G_SELCH = 6; G_SELST = 7; G_INIT = 8; G_LV = 9; G_LP = 10; G_LC = 11;
 G_TMODE = 12; G_BPM = 13; G_LPAN = 14; G_ZOOM = 15;
 G_UISZ = 16; G_GRAPH = 17; G_GLANE = 18; G_PAT = 19; G_INBASE = 20; G_REC = 21; G_MIN = 22; G_TIPSOFF = 23;
+G_CHTAB = 24; G_RVSIZE = 25; G_RVDEC = 26; G_RVTONE = 27; G_RVPRE = 28; G_RVLVL = 29;
+G_DLDIV = 30; G_DLFB = 31; G_DLTONE = 32; G_DLPP = 33; G_DLLVL = 34; G_DL2RV = 35; G_RNDDEN = 36;
 
-CHPB = 1000; CHS = 64; NCHSER = 32;   // channel params
+CHPB = 1000; CHS = 64; NCHSER = 48;   // channel params
 P_MODE = 0; P_VOL = 1; P_PAN = 2; P_PITCH = 3; P_FTYPE = 4; P_CUT = 5; P_RES = 6;
 P_ATK = 7; P_DEC = 8; P_CHOKE = 9; P_CUTSELF = 10; P_OUT = 11; P_MUTE = 12; P_SOLO = 13;
 P_LEN = 14; P_MCH = 15; P_MNOTE = 16; P_MCC = 17; P_PBMODE = 18; P_PBR = 19;
 P_BUILTIN = 20; P_HASFILE = 21; P_COLOR = 22; P_SWING = 23; P_START = 24; P_REV = 25; P_MPAN = 26; P_SLT = 27;
+P_HUM = 28; P_DRV = 29; P_CTHR = 30; P_CRAT = 31; P_CKEY = 32; P_RVS = 33; P_DLS = 34;
+P_EHP = 35; P_ELSF = 36; P_ELSG = 37; P_EP1F = 38; P_EP1G = 39; P_EP1Q = 40;
+P_EP2F = 41; P_EP2G = 42; P_EP2Q = 43; P_EHSF = 44; P_EHSG = 45; P_ELP = 46; P_FXBYP = 47;
 
 RTB = 3200; RTF = 4; RT_LOAD = 0; RT_PEAK = 1; RT_MISS = 2;   // per-channel runtime
 CSL = 3400;                                                   // channel -> sample slot
@@ -90,6 +96,10 @@ PBS = 52000000; PBC = 52500000;                               // pattern banks (
 PSZS = 33*MAXST*STF; PSZC = 33*MAXST*MAXSUB*CEF;
 UPRE = 398000; UPSZ = 93;                                      // 4 user roll presets
 SMP = 2000000; SLOT = 1500000;                                // sample memory
+CHBF = 600; FXL = 640; FXIDLE = 680; KEYED = 720;              // effects: per-channel bus flags, active list
+EQPO = 800; EQGO = 810; EQQO = 820; EQDF = 840; DLQ = 850; GRM = 880; RVT = 920;
+FXS = 750000; FXSZ = 256; BUSB = 759000; ECUR = 760000; HB = 960;       // effect state, channel buses, EQ curve cache
+DLB = 56000000; DLM = 800000; RVB = 58000000;                 // delay lines, reverb lines
 
 // ---------------------------------------------------------------- tables
 PAL[0] = 0.96; PAL[1] = 0.47; PAL[2] = 0.42;
@@ -105,6 +115,21 @@ RESL[0] = 4; RESL[1] = 8; RESL[2] = 12; RESL[3] = 16; RESL[4] = 24; RESL[5] = 32
 LENL[0] = 8; LENL[1] = 12; LENL[2] = 16; LENL[3] = 24; LENL[4] = 32; LENL[5] = 48; LENL[6] = 64;
 ZL[0] = 128; ZL[1] = 96; ZL[2] = 64; ZL[3] = 48; ZL[4] = 32; ZL[5] = 24; ZL[6] = 16; ZL[7] = 12; ZL[8] = 8;
 HF[0] = 205.3; HF[1] = 304.4; HF[2] = 369.6; HF[3] = 522.7; HF[4] = 540.0; HF[5] = 800.0;
+EQPO[0] = P_EHP; EQPO[1] = P_ELSF; EQPO[2] = P_EP1F; EQPO[3] = P_EP2F; EQPO[4] = P_EHSF; EQPO[5] = P_ELP;
+EQGO[0] = -1; EQGO[1] = P_ELSG; EQGO[2] = P_EP1G; EQGO[3] = P_EP2G; EQGO[4] = P_EHSG; EQGO[5] = -1;
+EQQO[0] = -1; EQQO[1] = -1; EQQO[2] = P_EP1Q; EQQO[3] = P_EP2Q; EQQO[4] = -1; EQQO[5] = -1;
+EQDF[0] = 20; EQDF[1] = 100; EQDF[2] = 400; EQDF[3] = 2500; EQDF[4] = 8000; EQDF[5] = 20000;
+DLQ[0] = 0.125; DLQ[1] = 1/6; DLQ[2] = 0.25; DLQ[3] = 1/3; DLQ[4] = 0.375; DLQ[5] = 0.5; DLQ[6] = 2/3;
+DLQ[7] = 0.75; DLQ[8] = 1; DLQ[9] = 4/3; DLQ[10] = 1.5; DLQ[11] = 2; DLQ[12] = 3; DLQ[13] = 4;
+// half-band FIR (31 taps, even-indexed coefficients; centre tap = 0.5) for the drive's 2x oversampling
+HB[0] = -0.001703149967; HB[1] = 0.002942087319;
+HB[2] = -0.006740987862; HB[3] = 0.014116706910;
+HB[4] = -0.026828402696; HB[5] = 0.049178455299;
+HB[6] = -0.097095282824; HB[7] = 0.316130573822;
+HB[8] = 0.316130573822; HB[9] = -0.097095282824;
+HB[10] = 0.049178455299; HB[11] = -0.026828402696;
+HB[12] = 0.014116706910; HB[13] = -0.006740987862;
+HB[14] = 0.002942087319; HB[15] = -0.001703149967;
 
 // ---------------------------------------------------------------- helpers
 function clamp(x, a, b) ( min(b, max(a, x)); );
@@ -140,6 +165,18 @@ function nondef(st, ce) (
 );
 function step_nondefault(c, s) ( nondef(stp(c, s), cel(c, s, 0)); );
 
+function ch_fx_defaults(p) (
+  p[P_HUM] = 0; p[P_DRV] = 0; p[P_CTHR] = 0; p[P_CRAT] = 0; p[P_CKEY] = 0; p[P_RVS] = 0; p[P_DLS] = 0;
+  p[P_EHP] = 20; p[P_ELSF] = 100; p[P_ELSG] = 0; p[P_EP1F] = 400; p[P_EP1G] = 0; p[P_EP1Q] = 1;
+  p[P_EP2F] = 2500; p[P_EP2G] = 0; p[P_EP2Q] = 1; p[P_EHSF] = 8000; p[P_EHSG] = 0; p[P_ELP] = 20000; p[P_FXBYP] = 0;
+);
+
+function fx_glb_defaults() (
+  GLB[G_CHTAB] = 0; GLB[G_RVSIZE] = 0.6; GLB[G_RVDEC] = 0.55; GLB[G_RVTONE] = 0.55; GLB[G_RVPRE] = 15; GLB[G_RVLVL] = 0.8;
+  GLB[G_DLDIV] = 7; GLB[G_DLFB] = 0.35; GLB[G_DLTONE] = 0.55; GLB[G_DLPP] = 1; GLB[G_DLLVL] = 0.7; GLB[G_DL2RV] = 0.2;
+  GLB[G_RNDDEN] = 1;
+);
+
 function ch_defaults(c) local(p, rt) (
   p = chp(c);
   memset(p, 0, CHS);
@@ -149,6 +186,7 @@ function ch_defaults(c) local(p, rt) (
   p[P_MCH] = (c % 16) + 1; p[P_MNOTE] = 60; p[P_MCC] = 0; p[P_PBMODE] = 0; p[P_PBR] = 12;
   p[P_BUILTIN] = 0; p[P_HASFILE] = 0; p[P_COLOR] = c % 8; p[P_SWING] = 1;
   p[P_START] = 0; p[P_REV] = 0; p[P_MPAN] = 0; p[P_SLT] = 0.35;
+  ch_fx_defaults(p);
   strcpy(100 + c, ""); strcpy(200 + c, "");
   ch_clear_steps(c);
   rt = rtp(c); rt[RT_LOAD] = 0; rt[RT_PEAK] = 0; rt[RT_MISS] = 0;
@@ -1055,6 +1093,13 @@ function midi_note(c, off, vel, pit, coff, durs, cpan, slide) local(p, rt, ch, v
 );
 
 // ---------------------------------------------------------------- scheduling
+// deterministic pseudo-random number in [0, 1) per channel / step / hit / loop: humanize differs on
+// every loop, but each hit is decided once, so it is never doubled or lost across block boundaries
+function hum_hash(c, s, k, it, sd) local(x) (
+  x = sin(c*12.9898 + s*78.233 + k*37.719 + it*4.5813 + sd*1.7319)*43758.5453;
+  x - floor(x);
+);
+
 function qpush(off, c, vel, pit, coff, pit2, coff2, gln, cpan, slide) local(i, e) (
   qn < QMAX ? (
     i = qn;
@@ -1074,6 +1119,7 @@ function emit(c, s, k, off, durqn, iter) local(p, st, ce, ce2, n, vel, pit, coff
     ce = cel(c, s, k);
     n = clamp(floor(st[F_N]), 1, MAXSUB);
     vel = ce[C_VEL]; pit = ce[C_PIT]; coff = ce[C_CUT]; cpan = ce[C_PAN];
+    p[P_HUM] > 0.001 ? ( vel = clamp(vel*(1 + 0.3*p[P_HUM]*(hum_hash(c, s, k, iter, 2)*2 - 1)), 0.02, 1); );
     durs = durqn*60*srate/eff_tempo;
     sld = (st[F_SLIDE] && k == 0);
     p[P_MODE] == 1 ? (
@@ -1089,19 +1135,51 @@ function emit(c, s, k, off, durqn, iter) local(p, st, ce, ce2, n, vel, pit, coff
   );
 );
 
-function sched_range(c, lo, hi, ref, iter) local(n, eb, a, b, m, i, e, off) (
+function sched_range(c, lo, hi, ref, iter) local(n, eb, a, b, m, i, e, off, p, hq, nst, j, a0, a1, t, it) (
   n = EVN[c]; eb = EVB + c*MAXEV*4;
-  a = 0; b = n;
-  while (a < b) (
-    m = floor((a + b)/2);
-    eb[m*4] < lo ? ( a = m + 1; ) : ( b = m; );
-  );
-  i = a;
-  while (i < n && eb[i*4] < hi) (
-    e = eb + i*4;
-    off = clamp(floor((e[0] - ref)/blkqn*samplesblock + 0.5), 0, samplesblock - 1);
-    emit(c, e[1], e[2], off, e[3], iter);
-    i += 1;
+  p = chp(c);
+  hq = p[P_HUM]*0.015*eff_tempo/60;
+  hq < 0.000001 ? (
+    a = 0; b = n;
+    while (a < b) (
+      m = floor((a + b)/2);
+      eb[m*4] < lo ? ( a = m + 1; ) : ( b = m; );
+    );
+    i = a;
+    while (i < n && eb[i*4] < hi) (
+      e = eb + i*4;
+      off = clamp(floor((e[0] - ref)/blkqn*samplesblock + 0.5), 0, samplesblock - 1);
+      emit(c, e[1], e[2], off, e[3], iter);
+      i += 1;
+    );
+  ) : (
+    // humanize: each hit moves by a fixed random amount (up to +-15 ms); look in the previous,
+    // current and next loop for hits that land inside [lo, hi) after moving
+    nst = ch_looplen(c);
+    hq = min(hq, nst*0.25);
+    j = -1;
+    loop(3,
+      a0 = lo - hq - j*nst; a1 = hi + hq - j*nst;
+      (a1 > 0 && a0 < nst && iter + j >= 0) ? (
+        a = 0; b = n;
+        while (a < b) (
+          m = floor((a + b)/2);
+          eb[m*4] < a0 ? ( a = m + 1; ) : ( b = m; );
+        );
+        i = a;
+        while (i < n && eb[i*4] < a1) (
+          e = eb + i*4;
+          it = iter + j;
+          t = e[0] + j*nst + (hum_hash(c, e[1], e[2], it, 1)*2 - 1)*hq;
+          (t >= lo && t < hi) ? (
+            off = clamp(floor((t - ref)/blkqn*samplesblock + 0.5), 0, samplesblock - 1);
+            emit(c, e[1], e[2], off, e[3], it);
+          );
+          i += 1;
+        );
+      );
+      j += 1;
+    );
   );
 );
 
@@ -1194,10 +1272,30 @@ function voices_remap(a, b) local(i, v) (
   );
 );
 
+function keys_swap(a, b) local(i, p) (
+  i = 0;
+  loop(GLB[G_NCH],
+    p = chp(i);
+    p[P_CKEY] == a + 1 ? ( p[P_CKEY] = b + 1; ) : ( p[P_CKEY] == b + 1 ? ( p[P_CKEY] = a + 1; ); );
+    i += 1;
+  );
+);
+
+function keys_del(c) local(i, p) (
+  i = 0;
+  loop(GLB[G_NCH],
+    p = chp(i);
+    p[P_CKEY] == c + 1 ? ( p[P_CKEY] = 0; ) : ( p[P_CKEY] > c + 1 ? ( p[P_CKEY] -= 1; ); );
+    i += 1;
+  );
+);
+
 function swap_ch(a, b) (
   (a >= 0 && b >= 0 && a < GLB[G_NCH] && b < GLB[G_NCH] && a != b) ? (
     copy_ch(a, TCH); copy_ch(b, a); copy_ch(TCH, b);
     voices_remap(a, b);
+    keys_swap(a, b);
+    memset(FXS + a*FXSZ, 0, FXSZ); memset(FXS + b*FXSZ, 0, FXSZ);
     dirty = 1;
   );
 );
@@ -1216,6 +1314,7 @@ function del_channel(c) local(i, n, v) (
     i = c;
     while (i < n - 1) ( copy_ch(i + 1, i); i += 1; );
     GLB[G_NCH] = n - 1;
+    keys_del(c);
     GLB[G_SELCH] >= GLB[G_NCH] ? ( GLB[G_SELCH] = GLB[G_NCH] - 1; );
     dirty = 1;
   );
@@ -1235,6 +1334,451 @@ function dup_ch(c) local(d, j, rt, i) (
   );
 );
 
+// ---------------------------------------------------------------- random beats
+// role of a channel: 1 kick, 2 snare, 3 clap, 4 hat, 5 open hat, 6 808 / bass, 7 other
+function rnd_role(c) local(p, b, r) (
+  p = chp(c); b = p[P_BUILTIN]; r = 7;
+  (matchi("*hat*", 200 + c) || matchi("*hh*", 200 + c)) ? ( r = 4; );
+  (matchi("*snare*", 200 + c) || matchi("*snr*", 200 + c) || matchi("*rim*", 200 + c)) ? ( r = 2; );
+  (matchi("*clap*", 200 + c) || matchi("*clp*", 200 + c)) ? ( r = 3; );
+  (matchi("*kick*", 200 + c) || matchi("*kik*", 200 + c) || matchi("*bd*", 200 + c)) ? ( r = 1; );
+  (matchi("*808*", 200 + c) || matchi("*bass*", 200 + c) || matchi("*sub*", 200 + c)) ? ( r = 6; );
+  (matchi("*open*", 200 + c) || matchi("oh *", 200 + c) || matchi("* oh*", 200 + c) || matchi("*_oh*", 200 + c) ||
+   matchi("oh_*", 200 + c) || matchi("*-oh*", 200 + c) || matchi("oh", 200 + c) || matchi("oh.*", 200 + c)) ? ( r = 5; );
+  (b >= 1 && b <= 6) ? ( r = b; );
+  r;
+);
+
+// position of step s inside its bar: rnd_q = quarter notes from the bar start;
+// returns 0 on the beat, 1 = 'e', 2 = '&', 3 = 'a', 4 = anything else (triplets)
+function rnd_pos(s) local(q, fr) (
+  q = s*steplen; q -= floor(q/bar_qn + 0.000001)*bar_qn;
+  rnd_q = q; fr = q - floor(q + 0.000001);
+  ((fr < 0.01 || fr > 0.99) ? 0 : (abs(fr - 0.5) < 0.01 ? 2 : (abs(fr - 0.25) < 0.01 ? 1 : (abs(fr - 0.75) < 0.01 ? 3 : 4))));
+);
+
+function rnd_on(c, s, vel) local(st, ce) (
+  st = stp(c, s); ce = cel(c, s, 0);
+  st[F_ON] = 1; ce[C_VEL] = clamp(vel, 0.05, 1);
+);
+
+function rnd_bar(s) ( floor(s*steplen/bar_qn + 0.000001); );
+
+function rnd_kick(c) local(nst, s, k, w, prev) (
+  nst = ch_steps(c); prev = 0; s = 0;
+  loop(nst,
+    k = rnd_pos(s);
+    rnd_q < 0.01 ? ( w = 1; ) : (
+      w = (k == 0 ? (abs(rnd_q - rnd_sq) < 0.01 ? 0.04 : 0.22) : (k == 2 ? 0.3 : (k == 3 ? 0.32 : (k == 1 ? 0.07 : 0.1))))*rnd_dm;
+      (prev && steplen < 0.3) ? ( w *= 0.35; );
+    );
+    prev = 0;
+    rand(1) < w ? ( rnd_on(c, s, (rnd_q < 0.01 ? 0.95 : 0.72 + rand(0.22))); prev = 1; );
+    s += 1;
+  );
+);
+
+function rnd_snare(c, full) local(nst, s, k, i) (
+  nst = ch_steps(c); s = 0;
+  loop(nst,
+    k = rnd_pos(s);
+    (k == 0 && abs(rnd_q - rnd_sq) < 0.01) ? ( rnd_on(c, s, 0.88); );
+    s += 1;
+  );
+  full ? (
+    // ghost notes after the backbeat
+    s = 0;
+    loop(nst,
+      k = rnd_pos(s);
+      ((k == 3 || k == 1) && rnd_q > rnd_sq && rand(1) < 0.12*rnd_dm) ? ( rnd_on(c, s, 0.3 + rand(0.15)); );
+      s += 1;
+    );
+    // a short roll near the end of the pattern
+    rand(1) < 0.35*rnd_dm ? (
+      s = nst - 1; i = 0;
+      while (s > 0 && i == 0) ( rnd_pos(s) == 2 ? ( i = 1; ) : ( s -= 1; ); );
+      (i && s > 0) ? (
+        rnd_on(c, s, 0.6); step_set_n(c, s, (rand(1) < 0.5 ? 3 : 4));
+        set_shape(stp(c, s), 0, 1); reapply_shapes(c, s);
+      );
+    );
+  );
+);
+
+function rnd_hats(c) local(nst, s, k, base, r, nr, tries, n, st, sp, i, olp) (
+  nst = ch_steps(c);
+  r = rand(1);
+  base = (GLB[G_RNDDEN] < 0.5 ? 0.5 : (GLB[G_RNDDEN] > 1.5 ? 0.25 : (r < 0.45 ? 0.5 : 0.25)));
+  base < steplen - 0.0001 ? ( base = steplen; );
+  s = 0;
+  loop(nst,
+    k = rnd_pos(s);
+    (abs(rnd_q/base - floor(rnd_q/base + 0.5)) < 0.01 && (rnd_q < 0.01 || rand(1) > 0.06)) ? (
+      rnd_on(c, s, (k == 0 ? 0.8 : (k == 2 ? 0.62 : 0.48)) + rand(0.1) - 0.05);
+    );
+    s += 1;
+  );
+  // rolls and the odd triplet, about one per bar
+  nr = floor(max(1, rnd_bar(nst - 1) + 1)*(0.6 + rand(1.2))*rnd_dm + 0.5);
+  tries = 0;
+  while (nr >= 1 && tries < 64) (
+    s = floor(rand(nst));
+    st = stp(c, s);
+    k = rnd_pos(s);
+    (st[F_ON] && rnd_q > 0.01 && st[F_N] < 2 && st[F_SPAN] < 2) ? (
+      r = rand(1);
+      sp = floor(0.5/steplen + 0.5);
+      (r < 0.18 && base <= 0.25 && k == 0 && sp >= 2 && s + sp <= nst) ? (
+        i = 1; loop(sp - 1, step_reset(c, s + i); i += 1; );
+        set_span(c, s, sp); step_set_n(c, s, 3);
+      ) : (
+        n = (r < 0.45 ? 2 : (r < 0.75 ? 3 : (r < 0.93 ? 4 : 6)));
+        steplen <= 0.125 ? ( n = min(n, 3); );
+        step_set_n(c, s, n);
+        set_shape(st, 0, (rand(1) < 0.7 ? 1 : 2));
+        rand(1) < 0.35 ? (
+          olp = GLB[G_LP]; GLB[G_LP] = (rand(1) < 0.5 ? 5 : 7);
+          set_shape(st, 1, 1); reapply_shapes(c, s);
+          GLB[G_LP] = olp;
+        ) : ( reapply_shapes(c, s); );
+      );
+      nr -= 1;
+    );
+    tries += 1;
+  );
+);
+
+function rnd_open(c) local(nst, s, b, cands, list) (
+  nst = ch_steps(c); list = TMPB + 200000;
+  b = 0;
+  loop(rnd_bar(nst - 1) + 1,
+    rand(1) < min(0.9, 0.65*rnd_dm) ? (
+      cands = 0; s = 0;
+      loop(nst, (rnd_pos(s) == 2 && rnd_bar(s) == b) ? ( list[cands] = s; cands += 1; ); s += 1; );
+      cands > 0 ? ( rnd_on(c, list[floor(rand(cands))], 0.7); );
+    );
+    b += 1;
+  );
+);
+
+function rnd_808(c, kc) local(nst, s, k, root, b, last, pit, ce, st, r) (
+  nst = ch_steps(c);
+  kc >= 0 ? (
+    s = 0;
+    loop(nst,
+      st = stp(kc, s);
+      (s < ch_steps(kc) && st[F_ON]) ? (
+        (rand(1) < 0.85 || (rnd_pos(s) == 0 && rnd_q < 0.01)) ? ( rnd_on(c, s, 0.85 + rand(0.1)); );
+      ) : (
+        k = rnd_pos(s);
+        ((k == 2 || k == 3) && rand(1) < 0.07*rnd_dm) ? ( rnd_on(c, s, 0.8); );
+      );
+      s += 1;
+    );
+  ) : ( rnd_kick(c); );
+  // notes: a root per bar, mostly the root, some octaves / fifths, slides between different notes
+  root = 0; last = -1000; b = -1; s = 0;
+  loop(nst,
+    st = stp(c, s);
+    rnd_bar(s) != b ? (
+      b = rnd_bar(s);
+      r = rand(1); root = (b == 0 ? 0 : (r < 0.45 ? 0 : (r < 0.6 ? -2 : (r < 0.75 ? 3 : (r < 0.88 ? 5 : -5)))));
+    );
+    st[F_ON] ? (
+      r = rand(1);
+      pit = root + ((r < 0.62 || last == -1000) ? 0 : (r < 0.74 ? 12 : (r < 0.84 ? 7 : (r < 0.92 ? 3 : -2))));
+      ce = cel(c, s, 0); ce[C_PIT] = clamp(pit, -24, 24);
+      (last > -1000 && pit != last && rand(1) < 0.4) ? ( st[F_SLIDE] = 1; );
+      last = pit;
+    );
+    s += 1;
+  );
+);
+
+function rnd_perc(c) local(nst, s, k) (
+  nst = ch_steps(c); s = 0;
+  loop(nst, k = rnd_pos(s); (k > 0 && rand(1) < 0.12*rnd_dm) ? ( rnd_on(c, s, 0.5 + rand(0.35)); ); s += 1; );
+);
+
+function rnd_channel(c, kc) local(r) (
+  rnd_dm = (GLB[G_RNDDEN] < 0.5 ? 0.6 : (GLB[G_RNDDEN] > 1.5 ? 1.5 : 1));
+  rnd_sq = floor(bar_qn/2 - 0.25 + 0.5);
+  ch_clear_steps(c);
+  r = rnd_role(c);
+  r == 1 ? ( rnd_kick(c); );
+  r == 2 ? ( rnd_snare(c, 1); );
+  r == 3 ? ( rnd_snare(c, 0); );
+  r == 4 ? ( rnd_hats(c); );
+  r == 5 ? ( rnd_open(c); );
+  r == 6 ? ( rnd_808(c, (kc == c ? -1 : kc)); );
+  r == 7 ? ( rnd_perc(c); );
+  dirty = 1;
+);
+
+function rnd_kick_ch() local(c, r) (
+  r = -1; c = 0;
+  loop(GLB[G_NCH], (r < 0 && rnd_role(c) == 1) ? ( r = c; ); c += 1; );
+  r;
+);
+
+function rnd_all() local(c, kc) (
+  kc = rnd_kick_ch();
+  kc >= 0 ? ( rnd_channel(kc, -1); );
+  c = 0;
+  loop(GLB[G_NCH], c != kc ? ( rnd_channel(c, kc); ); c += 1; );
+);
+
+// small changes: make a new random take and keep about 30% of the steps where it differs
+// (tries again a few times if nothing changed, so VARY always does something when it can)
+function rnd_vary(c) local(nst, s, st, old, keep, bk, role, tries, diff) (
+  nst = ch_steps(c); bk = TMPB + 100000; role = rnd_role(c);
+  memcpy(bk, stp(c, 0), MAXST*STF);
+  memcpy(bk + MAXST*STF, cel(c, 0, 0), MAXST*MAXSUB*CEF);
+  tries = 0; diff = 0;
+  while (diff == 0 && tries < 6) (
+    rnd_channel(c, rnd_kick_ch());
+    s = 0;
+    loop(nst,
+      st = stp(c, s); old = bk + s*STF;
+      keep = (rand(1) < 0.3 && st[F_SPAN] < 2 && old[F_SPAN] < 2 && !(role == 1 && s == 0));
+      keep ? (
+        (st[F_ON] != old[F_ON] || (st[F_ON] && st[F_N] != old[F_N])) ? ( diff += 1; );
+      ) : (
+        memcpy(stp(c, s), bk + s*STF, STF);
+        memcpy(cel(c, s, 0), bk + MAXST*STF + s*MAXSUB*CEF, MAXSUB*CEF);
+      );
+      s += 1;
+    );
+    tries += 1;
+  );
+  dirty = 1;
+);
+
+// Euclidean rhythm: k hits spread as evenly as possible over n steps, repeated
+function rnd_euclid(c, k, n) local(nst, s, i) (
+  ch_clear_steps(c); nst = ch_steps(c); s = 0;
+  loop(nst, i = s % n; ((i*k) % n) < k ? ( rnd_on(c, s, (i == 0 ? 0.95 : 0.78)); ); s += 1; );
+  dirty = 1;
+);
+
+// ---------------------------------------------------------------- effects
+// EQ: Andrew Simper's (Cytomic) linear trapezoidal SVF: no cramping near Nyquist, stable when moved.
+// band 0 = low cut, 1 = low shelf, 2/3 = bells, 4 = high shelf, 5 = high cut
+function eq_band_params(p, b) local(f, gn, q, aa, sa, t) (
+  f = clamp(p[EQPO[b]], 20, min(20000, srate*0.49));
+  t = tan($pi*f/srate);
+  e_on = 0; e_k = 1.41421356; e_m0 = 1; e_m1 = 0; e_m2 = 0; e_g = t;
+  b == 0 ? ( e_on = (p[EQPO[b]] > 20.5); e_m1 = -e_k; e_m2 = -1; );
+  b == 5 ? ( e_on = (p[EQPO[b]] < 19900); e_m0 = 0; e_m2 = 1; );
+  (b == 1 || b == 4) ? (
+    gn = p[EQGO[b]]; e_on = (abs(gn) > 0.05);
+    aa = 10^(gn/40); sa = sqrt(aa);
+    b == 1 ? ( e_g = t/sa; e_m1 = e_k*(aa - 1); e_m2 = aa*aa - 1; ) :
+             ( e_g = t*sa; e_m0 = aa*aa; e_m1 = e_k*(1 - aa)*aa; e_m2 = 1 - aa*aa; );
+  );
+  (b == 2 || b == 3) ? (
+    gn = p[EQGO[b]]; e_on = (abs(gn) > 0.05);
+    aa = 10^(gn/40); q = clamp(p[EQQO[b]], 0.2, 12);
+    e_k = 1/(q*aa); e_m1 = e_k*(aa*aa - 1);
+  );
+);
+
+// magnitude of the band set up by eq_band_params at frequency fz (exact for the digital filter)
+function eq_mag(fz) local(w, dr, di, nr, ni) (
+  w = tan($pi*min(fz, srate*0.4999)/srate)/e_g;
+  dr = 1 - w*w; di = e_k*w;
+  nr = e_m0*dr + e_m2; ni = (e_m0*e_k + e_m1)*w;
+  sqrt((nr*nr + ni*ni)/max(0.000000000001, dr*dr + di*di));
+);
+
+// UI-thread copy of the two functions above (the audio and UI threads must not share temporaries)
+function eqg_band_params(p, b) local(f, gn, q, aa, sa, t) (
+  f = clamp(p[EQPO[b]], 20, min(20000, srate*0.49));
+  t = tan($pi*f/srate);
+  eg_on = 0; eg_k = 1.41421356; eg_m0 = 1; eg_m1 = 0; eg_m2 = 0; eg_g = t;
+  b == 0 ? ( eg_on = (p[EQPO[b]] > 20.5); eg_m1 = -eg_k; eg_m2 = -1; );
+  b == 5 ? ( eg_on = (p[EQPO[b]] < 19900); eg_m0 = 0; eg_m2 = 1; );
+  (b == 1 || b == 4) ? (
+    gn = p[EQGO[b]]; eg_on = (abs(gn) > 0.05);
+    aa = 10^(gn/40); sa = sqrt(aa);
+    b == 1 ? ( eg_g = t/sa; eg_m1 = eg_k*(aa - 1); eg_m2 = aa*aa - 1; ) :
+             ( eg_g = t*sa; eg_m0 = aa*aa; eg_m1 = eg_k*(1 - aa)*aa; eg_m2 = 1 - aa*aa; );
+  );
+  (b == 2 || b == 3) ? (
+    gn = p[EQGO[b]]; eg_on = (abs(gn) > 0.05);
+    aa = 10^(gn/40); q = clamp(p[EQQO[b]], 0.2, 12);
+    eg_k = 1/(q*aa); eg_m1 = eg_k*(aa*aa - 1);
+  );
+);
+
+// same for the UI thread (separate copy so the two threads never share temporaries)
+// magnitude of the band set up by eqg_band_params at frequency fz (exact for the digital filter)
+function eqg_mag(fz) local(w, dr, di, nr, ni) (
+  w = tan($pi*min(fz, srate*0.4999)/srate)/eg_g;
+  dr = 1 - w*w; di = eg_k*w;
+  nr = eg_m0*dr + eg_m2; ni = (eg_m0*eg_k + eg_m1)*w;
+  sqrt((nr*nr + ni*ni)/max(0.000000000001, dr*dr + di*di));
+);
+
+// drive, one side: 2x oversampling (polyphase half-band) around a first-order ADAA shaper
+// st: 0..15 input ring, 16 its index, 17..32 even outputs, 33..48 odd outputs, 49 their index, 50 previous u
+function drv_os(st, x, gg, bb) local(w, a, j, u0, u1, uu, d, y0, y1, pv) (
+  w = (st[16] + 1) & 15; st[16] = w; st[w] = x;
+  a = 0; j = 0;
+  loop(16, a += HB[j]*st[(w - j) & 15]; j += 1; );
+  u0 = 2*a; u1 = st[(w - 7) & 15];
+  pv = st[50];
+  uu = gg*u0 + bb; d = uu - pv;
+  y0 = (abs(d) > 0.00001 ? (sqrt(1 + uu*uu) - sqrt(1 + pv*pv))/d : (0.5*(uu + pv))/sqrt(1 + 0.25*(uu + pv)*(uu + pv)));
+  pv = uu;
+  uu = gg*u1 + bb; d = uu - pv;
+  y1 = (abs(d) > 0.00001 ? (sqrt(1 + uu*uu) - sqrt(1 + pv*pv))/d : (0.5*(uu + pv))/sqrt(1 + 0.25*(uu + pv)*(uu + pv)));
+  st[50] = uu;
+  w = (st[49] + 1) & 15; st[49] = w; st[17 + w] = y0; st[33 + w] = y1;
+  a = 0; j = 0;
+  loop(16, a += HB[j]*st[17 + ((w - j) & 15)]; j += 1; );
+  a + 0.5*st[33 + ((w - 8) & 15)];
+);
+
+// per block: coefficients of every channel's EQ, drive and compressor, and the list of channels
+// that need their own bus (effects, sends, or used as a sidechain key)
+function fx_prepare() local(c, p, f, b, q, a1, d, gg, bb, fb, u, fc, rat, thr, need, nch, k) (
+  nch = GLB[G_NCH];
+  nfx = 0; fx_anyrv = 0; fx_anydl = 0;
+  memset(KEYED, 0, MAXCH + 1);
+  c = 0;
+  loop(nch,
+    p = chp(c);
+    (p[P_MODE] == 0 && !p[P_FXBYP] && p[P_CRAT] > 0.001 && p[P_CTHR] < -0.05 && p[P_CKEY] >= 1) ? (
+      k = floor(p[P_CKEY]) - 1;
+      (k >= 0 && k < nch && k != c) ? ( KEYED[k] = 1; );
+    );
+    c += 1;
+  );
+  c = 0;
+  loop(MAXCH + 1,
+    need = 0;
+    c < nch ? (
+      p = chp(c); f = FXS + c*FXSZ;
+      p[P_MODE] == 0 ? (
+        f[94] = 0; b = 0;
+        loop(6,
+          eq_band_params(p, b);
+          q = f + 24 + b*7;
+          q[6] = e_on;
+          e_on ? (
+            a1 = 1/(1 + e_g*(e_g + e_k));
+            q[0] = a1; q[1] = e_g*a1; q[2] = e_g*q[1]; q[3] = e_m0; q[4] = e_m1; q[5] = e_m2;
+            f[94] = 1;
+          );
+          b += 1;
+        );
+        // drive: x/sqrt(1+x^2) shaper with a bias (even harmonics), level matched
+        d = p[P_DRV];
+        k = f[79];
+        f[79] = (d > 0.001);
+        f[79] ? (
+          gg = 0.2*10^(2*(d^1.3)); bb = 0.3*d;
+          fb = bb/sqrt(1 + bb*bb); u = 0.5*gg + bb;
+          f[74] = gg; f[75] = bb; f[77] = fb;
+          f[76] = 0.5/(u/sqrt(1 + u*u) - fb)*10^(-0.425*(d^2.3));
+          (!k || !CHBF[c]) ? ( memset(f + 128, 0, 128); f[178] = bb; f[242] = bb; memset(f + 68, 0, 6); );
+          fc = min(20000*(1 - 0.55*d), srate*0.45);
+          f[78] = 1 - exp(-2*$pi*fc/srate);
+        );
+        // compressor (feed-forward, log domain, soft knee)
+        thr = p[P_CTHR]; rat = 1 + 19*(p[P_CRAT]^2);
+        f[87] = (p[P_CRAT] > 0.001 && thr < -0.05);
+        f[82] = thr; f[83] = rat;
+        k = floor(p[P_CKEY]) - 1;
+        f[88] = ((k >= 0 && k < nch && k != c) ? k : -1);
+        f[89] = (f[88] < 0 ? -0.5*thr*(1 - 1/rat) : 0);
+        f[95] = p[P_FXBYP];
+        f[91] = p[P_RVS]; f[92] = p[P_DLS];
+        f[93] = (clamp(floor(p[P_OUT]), 1, 8) - 1)*2;
+        need = ((!p[P_FXBYP] && (f[94] || f[79] || f[87])) || p[P_RVS] > 0.0005 || p[P_DLS] > 0.0005 || KEYED[c]);
+        p[P_RVS] > 0.0005 ? ( fx_anyrv = 1; );
+        p[P_DLS] > 0.0005 ? ( fx_anydl = 1; );
+        (need && !CHBF[c]) ? (
+          memset(f, 0, 24); memset(f + 66, 0, 8); f[80] = 0; f[81] = 0; f[90] = 0;
+          memset(f + 128, 0, 128); f[178] = f[75]; f[242] = f[75];
+          FXIDLE[c] = 0; BUSB[c*2] = 0; BUSB[c*2 + 1] = 0;
+        );
+      );
+    );
+    CHBF[c] = need;
+    need ? ( FXL[nfx] = c; nfx += 1; );
+    c += 1;
+  );
+);
+
+// reverb: Jon Dattorro's plate (J. AES 1997), delays scaled from 29761 Hz and by SIZE
+rv_m = ceil(4453*(srate/29761)*1.36 + 40*(srate/29761) + 16);
+rv_pm = ceil(0.26*srate) + 4;
+rv_mem = 12*rv_m + rv_pm;
+memset(RVB, 0, rv_mem); memset(DLB, 0, 2*DLM);
+rv_w = 0; rv_pw = 0; rv_ph = 0; rv_bl = 0; rv_dl = 0; rv_dr = 0; rv_hx = 0; rv_hy = 0; rv_tail = 0;
+dl_w = 0; dl_cur = 0; dl_ph = 0; dl_lpl = 0; dl_lpr = 0; dl_hpl = 0; dl_hpr = 0; dl_tail = 0;
+memset(BUSB, 0, 2*(MAXCH + 1)); memset(CHBF, 0, MAXCH + 1); memset(FXS, 0, (MAXCH + 1)*FXSZ); nfx = 0;
+
+function rv_rd(ln, d) local(i) ( i = rv_w - d; i < 0 ? ( i += rv_m; ); RVB[ln*rv_m + i]; );
+function rv_ap(ln, x, d, g) local(i, o, vv) (
+  i = rv_w - d; i < 0 ? ( i += rv_m; );
+  o = RVB[ln*rv_m + i];
+  vv = x - g*o;
+  RVB[ln*rv_m + rv_w] = vv;
+  o + g*vv;
+);
+function rv_apf(ln, x, d, g) local(i, k, fr, a, b, o, vv) (
+  i = rv_w - d; i < 0 ? ( i += rv_m; );
+  k = floor(i); fr = i - k; b = k + 1; b >= rv_m ? ( b = 0; );
+  a = ln*rv_m;
+  o = RVB[a + k] + (RVB[a + b] - RVB[a + k])*fr;
+  vv = x - g*o;
+  RVB[a + rv_w] = vv;
+  o + g*vv;
+);
+
+function dl_clear() local(n, a) (
+  n = min(DLM, ceil(max(dl_t, dl_cur)*1.02) + 64);
+  a = dl_w - n;
+  a >= 0 ? ( memset(DLB + a, 0, n); memset(DLB + DLM + a, 0, n); ) : (
+    memset(DLB, 0, dl_w); memset(DLB + DLM, 0, dl_w);
+    memset(DLB + DLM + a, 0, -a); memset(DLB + 2*DLM + a, 0, -a);
+  );
+  dl_lpl = 0; dl_lpr = 0; dl_hpl = 0; dl_hpr = 0;
+);
+
+function rvdl_prepare() local(ts, tsz, fc) (
+  ts = srate/29761; tsz = ts*(0.4 + 0.95*clamp(GLB[G_RVSIZE], 0, 1));
+  rd0 = max(1, floor(142*ts)); rd1 = max(1, floor(107*ts)); rd2 = max(1, floor(379*ts)); rd3 = max(1, floor(277*ts));
+  rd4 = max(1, floor(672*tsz)); rd5 = max(1, floor(4453*tsz)); rd6 = max(1, floor(1800*tsz)); rd7 = max(1, floor(3720*tsz));
+  rd8 = max(1, floor(908*tsz)); rd9 = max(1, floor(4217*tsz)); rd10 = max(1, floor(2656*tsz)); rd11 = max(1, floor(3163*tsz));
+  RVT[0] = floor(266*tsz); RVT[1] = floor(2974*tsz); RVT[2] = floor(1913*tsz); RVT[3] = floor(1996*tsz);
+  RVT[4] = floor(1990*tsz); RVT[5] = floor(187*tsz); RVT[6] = floor(1066*tsz);
+  RVT[7] = floor(353*tsz); RVT[8] = floor(3627*tsz); RVT[9] = floor(1228*tsz); RVT[10] = floor(2673*tsz);
+  RVT[11] = floor(2111*tsz); RVT[12] = floor(335*tsz); RVT[13] = floor(121*tsz);
+  rv_exc = 8*ts;
+  rv_dec = 0.2 + 0.77*clamp(GLB[G_RVDEC], 0, 1);
+  rv_dd2 = clamp(rv_dec + 0.15, 0.25, 0.5);
+  rv_damp = 0.7*((1 - clamp(GLB[G_RVTONE], 0, 1))^1.5) + 0.0005;
+  rv_bw = 0.55 + 0.4495*clamp(GLB[G_RVTONE], 0, 1);
+  rv_pd = clamp(floor(GLB[G_RVPRE]*0.001*srate), 1, rv_pm - 2);
+  rv_lvl = GLB[G_RVLVL]*0.6;
+  rv_hpr = exp(-2*$pi*110/srate);
+  rv_inc = 2*$pi*0.85/srate;
+  dl_t = clamp(DLQ[clamp(floor(GLB[G_DLDIV] + 0.5), 0, 13)]*60/eff_tempo*srate, 16, DLM - 8);
+  dl_cur < 1 ? ( dl_cur = dl_t; );
+  dl_fb = clamp(GLB[G_DLFB], 0, 0.95);
+  fc = 1200*(15^clamp(GLB[G_DLTONE], 0, 1));
+  dl_lpc = 1 - exp(-2*$pi*min(fc, srate*0.45)/srate);
+  dl_hpc = 1 - exp(-2*$pi*140/srate);
+  dl_lvl = GLB[G_DLLVL]; dl_pp = GLB[G_DLPP]; dl_2rv = GLB[G_DL2RV];
+  dl_sm = 1 - exp(-1/(0.06*srate)); dl_winc = 2*$pi*0.45/srate;
+  cr_att = exp(-1/(0.003*srate)); cr_rel = exp(-1/(0.12*srate));
+  fx_dcr = 1 - 2*$pi*8/srate; fx_hold = floor(0.5*srate);
+);
+
 // ---------------------------------------------------------------- first-run defaults & demo pattern
 function demo_on(c, s, vel) local(st, ce) (
   st = stp(c, s); ce = cel(c, s, 0);
@@ -1248,6 +1792,7 @@ function demo_on(c, s, vel) local(st, ce) (
   GLB[G_TMODE] = 0; GLB[G_BPM] = 140; GLB[G_LPAN] = 0.8;
   GLB[G_UISZ] = 3; GLB[G_GRAPH] = 1; GLB[G_GLANE] = 1;
   GLB[G_PAT] = 0; GLB[G_INBASE] = 36; GLB[G_REC] = 0; GLB[G_MIN] = 1;
+  fx_glb_defaults();
   i = 0; loop(NPAT, PATB[i] = 1; i += 1; );
   memset(UPRE, 0, 4*UPSZ);
   c = 0; loop(MAXCH, bank_clear_ch(c); c += 1; );
@@ -1273,6 +1818,11 @@ function demo_on(c, s, vel) local(st, ce) (
   p = chp(5); p[P_CUTSELF] = 1;
   demo_on(5, 0, 0.9); demo_on(5, 10, 0.85);
   demo_on(5, 14, 0.8); ce = cel(5, 14, 0); ce[C_PIT] = 3; st = stp(5, 14); st[F_SLIDE] = 1;
+  // a touch of space and grit
+  p = chp(1); p[P_RVS] = 0.18;
+  p = chp(2); p[P_RVS] = 0.3;
+  p = chp(4); p[P_RVS] = 0.2;
+  p = chp(5); p[P_DRV] = 0.3;
 );
 
 // ---------------------------------------------------------------- runtime state
@@ -1330,6 +1880,22 @@ eff_tempo = (GLB[G_TMODE] ? clamp(GLB[G_BPM], 20, 400) : tempo);
 blkqn = samplesblock*eff_tempo/(60*srate);
 playing = (play_state == 1 || play_state == 5);
 qn = 0; qi = 0; sidx = 0;
+
+// effects: coefficients, active channels, reverb / delay settings and tails
+fx_prepare();
+rvdl_prepare();
+fx_anyrv ? ( rv_tail = 14*srate; ) : (
+  rv_tail > 0 ? (
+    rv_tail -= samplesblock;
+    rv_tail <= 0 ? ( rv_tail = 0; memset(RVB, 0, rv_mem); rv_bl = 0; rv_dl = 0; rv_dr = 0; rv_hx = 0; rv_hy = 0; );
+  );
+);
+fx_anydl ? ( dl_tail = min(120, max(14, dl_t/srate*log(0.001)/log(max(0.05, dl_fb)) + 2))*srate; ) : (
+  dl_tail > 0 ? (
+    dl_tail -= samplesblock;
+    dl_tail <= 0 ? ( dl_tail = 0; dl_clear(); );
+  );
+);
 
 // pending note-offs that fall in this block
 i = 0;
@@ -1453,10 +2019,9 @@ loop(vhi,
         v[V_FG] <= 0 ? ( v[V_FG] = 0; v[V_ON] = 0; );
       );
       gn = env*v[V_FG];
-      o = v[V_OUT];
       oL = smpl*gn*v[V_GL]; oR = smpr*gn*v[V_GR];
-      spl(o) += oL;
-      spl(o + 1) += oR;
+      CHBF[v[V_CH]] ? ( BUSB[v[V_CH]*2] += oL; BUSB[v[V_CH]*2 + 1] += oR; ) :
+                      ( o = v[V_OUT]; spl(o) += oL; spl(o + 1) += oR; );
       rtv = RTB + v[V_CH]*RTF;
       pk = abs(oL) + abs(oR);
       pk > rtv[RT_PEAK] ? ( rtv[RT_PEAK] = pk; );
@@ -1476,14 +2041,127 @@ loop(vhi,
 );
 while (vhi > 0 && !VB[(vhi - 1)*VF + V_ON]) ( vhi -= 1; );
 
+// ---- channel effects: EQ > drive > compressor, then output + sends
+u_rl = 0; u_rr = 0; u_dl = 0; u_dr = 0;
+u_i = 0;
+loop(nfx,
+  u_c = FXL[u_i]; u_f = FXS + u_c*FXSZ; u_bb = BUSB + u_c*2;
+  u_l = u_bb[0]; u_r = u_bb[1];
+  (abs(u_l) + abs(u_r) > 0.0000001) ? ( FXIDLE[u_c] = 0; ) : ( FXIDLE[u_c] += 1; );
+  FXIDLE[u_c] < fx_hold ? (
+    u_f[95] < 0.5 ? (
+      u_f[94] ? (
+        u_b = 0;
+        loop(6,
+          u_q = u_f + 24 + u_b*7;
+          u_q[6] ? (
+            u_s = u_f + u_b*4;
+            u_a1 = u_q[0]; u_a2 = u_q[1]; u_a3 = u_q[2];
+            u_1 = u_s[0]; u_2 = u_s[1];
+            u_v3 = u_l - u_2; u_v1 = u_a1*u_1 + u_a2*u_v3; u_v2 = u_2 + u_a2*u_1 + u_a3*u_v3;
+            u_s[0] = 2*u_v1 - u_1; u_s[1] = 2*u_v2 - u_2;
+            u_l = u_q[3]*u_l + u_q[4]*u_v1 + u_q[5]*u_v2;
+            u_1 = u_s[2]; u_2 = u_s[3];
+            u_v3 = u_r - u_2; u_v1 = u_a1*u_1 + u_a2*u_v3; u_v2 = u_2 + u_a2*u_1 + u_a3*u_v3;
+            u_s[2] = 2*u_v1 - u_1; u_s[3] = 2*u_v2 - u_2;
+            u_r = u_q[3]*u_r + u_q[4]*u_v1 + u_q[5]*u_v2;
+          );
+          u_b += 1;
+        );
+      );
+      u_f[79] ? (
+        // 2x oversampled, first-order antiderivative anti-aliasing (Parker et al. / Bilbao et al.)
+        u_l = (drv_os(u_f + 128, u_l, u_f[74], u_f[75]) - u_f[77])*u_f[76];
+        u_r = (drv_os(u_f + 192, u_r, u_f[74], u_f[75]) - u_f[77])*u_f[76];
+        u_y = u_l - u_f[68] + fx_dcr*u_f[69]; u_f[68] = u_l; u_f[69] = u_y; u_l = u_y;
+        u_y = u_r - u_f[70] + fx_dcr*u_f[71]; u_f[70] = u_r; u_f[71] = u_y; u_r = u_y;
+        u_f[72] += (u_l - u_f[72])*u_f[78]; u_l = u_f[72];
+        u_f[73] += (u_r - u_f[73])*u_f[78]; u_r = u_f[73];
+      );
+      u_f[87] ? (
+        // Giannoulis / Massberg / Reiss: gain computer in dB, smooth decoupled peak detector
+        u_k = u_f[88];
+        u_x = (u_k < 0 ? max(abs(u_l), abs(u_r)) : max(abs(BUSB[u_k*2]), abs(BUSB[u_k*2 + 1])));
+        u_g = (u_x > 0.000001 ? 8.685889638*log(u_x) : -120);
+        u_d = u_g - u_f[82];
+        u_y = (2*u_d < -6 ? u_g : (2*abs(u_d) <= 6 ? u_g + (1/u_f[83] - 1)*(u_d + 3)*(u_d + 3)/12 : u_f[82] + u_d/u_f[83]));
+        u_x = u_g - u_y;
+        u_f[80] = max(u_x, cr_rel*u_f[80] + (1 - cr_rel)*u_x);
+        u_f[81] = cr_att*u_f[81] + (1 - cr_att)*u_f[80];
+        u_y = exp((u_f[89] - u_f[81])*0.1151292546);
+        u_l *= u_y; u_r *= u_y;
+        u_f[81] > u_f[90] ? ( u_f[90] = u_f[81]; );
+      );
+    );
+    u_o = u_f[93];
+    spl(u_o) += u_l; spl(u_o + 1) += u_r;
+    u_rl += u_l*u_f[91]; u_rr += u_r*u_f[91];
+    u_dl += u_l*u_f[92]; u_dr += u_r*u_f[92];
+  );
+  u_i += 1;
+);
+u_i = 0;
+loop(nfx, u_c = FXL[u_i]; BUSB[u_c*2] = 0; BUSB[u_c*2 + 1] = 0; u_i += 1; );
+
+// ---- tempo delay (stereo or ping-pong, tone and saturation in the feedback loop)
+dl_tail > 0 ? (
+  dl_cur += (dl_t - dl_cur)*dl_sm;
+  dl_ph += dl_winc; dl_ph > 2*$pi ? ( dl_ph -= 2*$pi; );
+  u_d = dl_cur*(1 + 0.0012*sin(dl_ph));
+  u_x = dl_w - u_d; u_x < 0 ? ( u_x += DLM; );
+  u_k = floor(u_x); u_m = u_x - u_k; u_p = u_k + 1; u_p >= DLM ? ( u_p = 0; );
+  u_l = DLB[u_k] + (DLB[u_p] - DLB[u_k])*u_m;
+  u_r = DLB[DLM + u_k] + (DLB[DLM + u_p] - DLB[DLM + u_k])*u_m;
+  dl_lpl += (u_l - dl_lpl)*dl_lpc; u_l = dl_lpl; dl_hpl += (u_l - dl_hpl)*dl_hpc; u_l -= dl_hpl;
+  dl_lpr += (u_r - dl_lpr)*dl_lpc; u_r = dl_lpr; dl_hpr += (u_r - dl_hpr)*dl_hpc; u_r -= dl_hpr;
+  u_x = u_l*dl_fb; u_x = u_x/sqrt(1 + 0.3*u_x*u_x);
+  u_y = u_r*dl_fb; u_y = u_y/sqrt(1 + 0.3*u_y*u_y);
+  dl_pp > 0.5 ? ( DLB[dl_w] = (u_dl + u_dr)*0.5 + u_y; DLB[DLM + dl_w] = u_x; ) :
+                ( DLB[dl_w] = u_dl + u_x; DLB[DLM + dl_w] = u_dr + u_y; );
+  dl_w += 1; dl_w >= DLM ? ( dl_w = 0; );
+  spl0 += u_l*dl_lvl; spl1 += u_r*dl_lvl;
+  u_rl += u_l*dl_2rv; u_rr += u_r*dl_2rv;
+);
+
+// ---- plate reverb
+rv_tail > 0 ? (
+  u_x = (u_rl + u_rr)*0.5;
+  u_y = u_x - rv_hx + rv_hpr*rv_hy; rv_hx = u_x; rv_hy = u_y;
+  u_k = rv_pw - rv_pd; u_k < 0 ? ( u_k += rv_pm; );
+  u_x = RVB[12*rv_m + u_k];
+  RVB[12*rv_m + rv_pw] = u_y; rv_pw += 1; rv_pw >= rv_pm ? ( rv_pw = 0; );
+  rv_bl += (u_x - rv_bl)*rv_bw; u_x = rv_bl;
+  u_x = rv_ap(0, u_x, rd0, 0.75); u_x = rv_ap(1, u_x, rd1, 0.75);
+  u_x = rv_ap(2, u_x, rd2, 0.625); u_x = rv_ap(3, u_x, rd3, 0.625);
+  u_l = u_x + rv_dec*rv_rd(11, rd11);
+  u_r = u_x + rv_dec*rv_rd(7, rd7);
+  rv_ph += rv_inc; rv_ph > 2*$pi ? ( rv_ph -= 2*$pi; );
+  u_l = rv_apf(4, u_l, rd4 + rv_exc*(1 + sin(rv_ph)), -0.7);
+  RVB[5*rv_m + rv_w] = u_l;
+  u_l = rv_rd(5, rd5);
+  rv_dl += (u_l - rv_dl)*(1 - rv_damp); u_l = rv_dl*rv_dec;
+  u_l = rv_ap(6, u_l, rd6, rv_dd2);
+  RVB[7*rv_m + rv_w] = u_l;
+  u_r = rv_apf(8, u_r, rd8 + rv_exc*(1 + cos(rv_ph)), -0.7);
+  RVB[9*rv_m + rv_w] = u_r;
+  u_r = rv_rd(9, rd9);
+  rv_dr += (u_r - rv_dr)*(1 - rv_damp); u_r = rv_dr*rv_dec;
+  u_r = rv_ap(10, u_r, rd10, rv_dd2);
+  RVB[11*rv_m + rv_w] = u_r;
+  u_l = rv_rd(9, RVT[0]) + rv_rd(9, RVT[1]) - rv_rd(10, RVT[2]) + rv_rd(11, RVT[3]) - rv_rd(5, RVT[4]) - rv_rd(6, RVT[5]) - rv_rd(7, RVT[6]);
+  u_r = rv_rd(5, RVT[7]) + rv_rd(5, RVT[8]) - rv_rd(6, RVT[9]) + rv_rd(7, RVT[10]) - rv_rd(9, RVT[11]) - rv_rd(10, RVT[12]) - rv_rd(11, RVT[13]);
+  rv_w += 1; rv_w >= rv_m ? ( rv_w = 0; );
+  spl0 += u_l*rv_lvl; spl1 += u_r*rv_lvl;
+);
+
 spl0 *= mg; spl1 *= mg; spl2 *= mg; spl3 *= mg; spl4 *= mg; spl5 *= mg; spl6 *= mg; spl7 *= mg;
 spl8 *= mg; spl9 *= mg; spl10 *= mg; spl11 *= mg; spl12 *= mg; spl13 *= mg; spl14 *= mg; spl15 *= mg;
 
 @serialize
-ser_ver = 4;
+ser_ver = 5;
 file_var(0, ser_ver);
 srd = (file_avail(0) >= 0);
-file_mem(0, GLB, (ser_ver >= 3 ? NGLOB : 16));
+file_mem(0, GLB, (ser_ver >= 5 ? NGLOB : (ser_ver >= 3 ? 24 : 16)));
 srd ? ( GLB[G_NCH] = clamp(floor(GLB[G_NCH]), 0, MAXCH); );
 ser_ver >= 4 ? ( file_mem(0, PATB, NPAT); file_mem(0, UPRE, 4*UPSZ); );
 !srd ? ( pat_store(GLB[G_PAT]); );
@@ -1493,7 +2171,8 @@ snp = (ser_ver >= 4 ? NPAT : 1);
 c = 0;
 loop(GLB[G_NCH],
   p = chp(c);
-  file_mem(0, p, NCHSER);
+  file_mem(0, p, (ser_ver >= 5 ? NCHSER : 32));
+  (srd && ser_ver < 5) ? ( ch_fx_defaults(p); );
   file_string(0, 100 + c);
   file_string(0, 200 + c);
   pp = 0;
@@ -1548,6 +2227,7 @@ srd ? (
     i = 0; loop(NPAT, PATB[i] = (i == 0 ? GLB[G_BARS] : 1); i += 1; );
     memset(UPRE, 0, 4*UPSZ);
   );
+  ser_ver < 5 ? ( fx_glb_defaults(); );
   GLB[G_PAT] = clamp(floor(GLB[G_PAT]), 0, NPAT - 1);
   pat_load(GLB[G_PAT]);
   slider9 = GLB[G_PAT]; ls9 = slider9;
@@ -1640,6 +2320,12 @@ function note_name(n) local(o) (
   sprintf(#kv, "%s%d", #nn, o);
 );
 
+function dl_name(v) local(i) (
+  i = clamp(floor(v + 0.5), 0, 13);
+  strcpy(#kv, (i == 0 ? "1/32" : (i == 1 ? "1/16T" : (i == 2 ? "1/16" : (i == 3 ? "1/8T" : (i == 4 ? "1/16D" : (i == 5 ? "1/8" : (i == 6 ? "1/4T" :
+              (i == 7 ? "1/8D" : (i == 8 ? "1/4" : (i == 9 ? "1/2T" : (i == 10 ? "1/4D" : (i == 11 ? "1/2" : (i == 12 ? "1/2D" : "1 bar"))))))))))))));
+);
+
 function fmtv(t, v) local(hz, ms) (
   strcpy(#kv, "");
   t == 0 ? ( sprintf(#kv, "%d%%", floor(v*100 + 0.5)); );
@@ -1674,8 +2360,16 @@ function fmtv(t, v) local(hz, ms) (
   t == 28 ? ( v < 12 ? ( strcpy(#kv, "all"); ) : ( sprintf(#kv, "%d:%d", floor(v/10), v % 10); ); );
   t == 29 ? ( v < 12 ? ( strcpy(#kv, "Always"); ) : ( sprintf(#kv, "%d:%d   (loop %d of every %d)", floor(v/10), v % 10, floor(v/10), v % 10); ); );
   t == 18 ? ( v == 12 ? ( strcpy(#kv, "1/8T"); ) : ( v == 24 ? ( strcpy(#kv, "1/16T"); ) : ( sprintf(#kv, "1/%d", v); ); ); );
+  t == 31 ? ( v < 0.005 ? ( strcpy(#kv, "off"); ) : ( sprintf(#kv, "%d%%", floor(v*100 + 0.5)); ); );
+  t == 32 ? ( v > -0.05 ? ( strcpy(#kv, "off"); ) : ( sprintf(#kv, "%.1f dB", v); ); );
+  t == 33 ? ( v < 0.001 ? ( strcpy(#kv, "off"); ) : ( sprintf(#kv, "%.1f:1", 1 + 19*v*v); ); );
+  t == 35 ? ( dl_name(v); );
+  t == 36 ? ( sprintf(#kv, "%d ms", floor(v + 0.5)); );
   #kv;
 );
+
+function fmt_hz(f) ( f >= 1000 ? ( sprintf(#kv, "%.2f kHz", f/1000); ) : ( sprintf(#kv, "%d Hz", floor(f + 0.5)); ); #kv; );
+function fmt_db(g) ( g >= 0.05 ? ( sprintf(#kdb, "+%.1f dB", g); ) : ( sprintf(#kdb, "%.1f dB", g); ); #kdb; );
 
 // ------------------------------------------------------------ typing values
 function parse_num(s) local(i, n, ch, v, sgn, frac, sc, any, stop) (
@@ -1711,10 +2405,15 @@ function note_from_text(s) local(ch, semi, i, o, n) (
   );
 );
 
-function text_to_val(fmt, s) local(v, ch, r) (
+function text_to_val(fmt, s) local(v, ch, r, i) (
   ch = str_getchar(s, 0);
   ch >= 97 ? ( ch -= 32; );
   r = 0;
+  fmt == 35 ? (
+    r = -1; i = 0;
+    loop(14, dl_name(i); stricmp(#kv, s) == 0 ? ( r = i; ); i += 1; );
+    parse_ok = (r >= 0); r = max(0, r);
+  ) : (
   fmt == 1 ? (
     ch == 76 ? ( strcpy_substr(#et, s, 1, 16); r = -parse_num(#et)/100; ) : (
       ch == 82 ? ( strcpy_substr(#et, s, 1, 16); r = parse_num(#et)/100; ) : (
@@ -1727,10 +2426,13 @@ function text_to_val(fmt, s) local(v, ch, r) (
       fmt == 3 ? ( (parse_tail == 107 || parse_tail == 75) ? ( v *= 1000; ); r = log(max(20, v)/20)/log(1000); ) : (
       fmt == 4 ? ( r = sqrt(max(0, v)/200); ) : (
       fmt == 13 ? ( r = v/100*0.8; ) : (
-      (fmt == 0 || fmt == 14 || fmt == 19 || fmt == 21 || fmt == 25) ? ( r = v/100; ) : (
+      (fmt == 0 || fmt == 14 || fmt == 19 || fmt == 21 || fmt == 25 || fmt == 31) ? ( r = v/100; ) : (
       fmt == 23 ? ( r = v/127; ) : (
-      fmt == 24 ? ( r = sqrt(max(0, v - 10)/590); ) : ( r = v; ))))))));
+      fmt == 24 ? ( r = sqrt(max(0, v - 10)/590); ) : (
+      fmt == 33 ? ( r = sqrt(max(0, v - 1)/19); ) : (
+      fmt == 37 ? ( (parse_tail == 107 || parse_tail == 75) ? ( v *= 1000; ); r = v; ) : ( r = v; ))))))))));
     );
+  );
   );
   r;
 );
@@ -2056,7 +2758,7 @@ function ch_menu(c) local(p, r, i, nst) (
   );
   strcat(#m, "||Rename...|Duplicate channel||Copy steps|");
   strcat(#m, (CLIPB[0] == 2 ? "Paste steps" : "#Paste steps"));
-  strcat(#m, "|Shift steps left|Shift steps right|Clear steps||Move up|Move down||Delete channel");
+  strcat(#m, "|Shift steps left|Shift steps right|Clear steps|Randomize steps|Vary steps||Move up|Move down||Delete channel");
   gfx_x = mx; gfx_y = my;
   r = gfx_showmenu(#m);
   r == 1 ? ( p[P_MODE] = 0; );
@@ -2072,10 +2774,31 @@ function ch_menu(c) local(p, r, i, nst) (
   r == 26 ? ( shift_row(c, -1); );
   r == 27 ? ( shift_row(c, 1); );
   r == 28 ? ( ch_clear_steps(c); );
-  r == 29 ? ( c > 0 ? ( swap_ch(c, c - 1); GLB[G_SELCH] = c - 1; ); );
-  r == 30 ? ( c < GLB[G_NCH] - 1 ? ( swap_ch(c, c + 1); GLB[G_SELCH] = c + 1; ); );
-  r == 31 ? ( del_channel(c); );
+  r == 29 ? ( rnd_channel(c, rnd_kick_ch()); );
+  r == 30 ? ( rnd_vary(c); );
+  r == 31 ? ( c > 0 ? ( swap_ch(c, c - 1); GLB[G_SELCH] = c - 1; ); );
+  r == 32 ? ( c < GLB[G_NCH] - 1 ? ( swap_ch(c, c + 1); GLB[G_SELCH] = c + 1; ); );
+  r == 33 ? ( del_channel(c); );
   (r > 0 && r != 22) ? ( changed(); );
+);
+
+function rnd_menu() local(r, d, c) (
+  d = floor(GLB[G_RNDDEN] + 0.5);
+  sprintf(#m, "Randomize the selected channel|Vary the selected channel|Vary all channels||>Density|%sSparse|%sNormal|<%sBusy||>Euclidean rhythm on the selected channel|3 hits over 8 steps|5 over 8|3 over 16|5 over 16|7 over 16|9 over 16|11 over 16|<13 over 16",
+          (d == 0 ? "!" : ""), (d == 1 ? "!" : ""), (d == 2 ? "!" : ""));
+  gfx_x = mx; gfx_y = my;
+  r = gfx_showmenu(#m);
+  c = GLB[G_SELCH];
+  (c >= 0 && c < GLB[G_NCH]) ? (
+    r == 1 ? ( rnd_channel(c, rnd_kick_ch()); );
+    r == 2 ? ( rnd_vary(c); );
+    (r >= 7 && r <= 14) ? (
+      rnd_euclid(c, (r == 7 ? 3 : (r == 8 ? 5 : (r == 9 ? 3 : (r == 10 ? 5 : (r == 11 ? 7 : (r == 12 ? 9 : (r == 13 ? 11 : 13))))))), (r <= 8 ? 8 : 16));
+    );
+  );
+  r == 3 ? ( c = 0; loop(GLB[G_NCH], rnd_vary(c); c += 1; ); );
+  (r >= 4 && r <= 6) ? ( GLB[G_RNDDEN] = r - 4; );
+  r > 0 ? ( changed(); );
 );
 
 function add_menu() local(r, c, p) (
@@ -2185,7 +2908,7 @@ function draw_top() local(x, cy, chh, w, h, pos, bar, bt, bmax, rx) (
   txtl(PADX, 6*UIS, 100*UIS, 24*UIS, "PALMOS");
   inr(PADX, 4*UIS, 90*UIS, 44*UIS) ? ( hint("about Palmos and the user guide"); lclick ? ( lclick = 0; help_open = 1; help_page = 0; ); );
   gfx_setfont(4); c_faint();
-  txtl(PADX, 30*UIS, 100*UIS, 14*UIS, "v0.5.0");
+  txtl(PADX, 30*UIS, 100*UIS, 14*UIS, "v0.6.0");
   x = 112*UIS; cy = 24*UIS; chh = 22*UIS;
   lab(x, 7*UIS, 120*UIS, "METER");
   seg(1001, x, cy, 96*UIS, chh, GLB + G_MMODE, 2, "PROJECT", "OWN", 0, 0);
@@ -2503,7 +3226,16 @@ function draw_rack(rb) local(gx, gw, ry, hy, vis, i, c, y, disp, sw, gp, s, x, n
   scroll = clamp(scroll, 0, max(0, nc - vis));
   rows_h = min(vis, nc)*ROWS;
 
-  // ---- header: patterns, MIDI in, export, graph, zoom
+  // ---- header: random beat, patterns, MIDI in, export, graph, zoom
+  btn(1310, PADX, hy, 112*UIS, 22*UIS, "RANDOM BEAT", 0) ? ( rnd_all(); changed(); );
+  inr(PADX, hy, 112*UIS, 22*UIS) ? ( hint("RANDOM BEAT: a new trap beat on every channel, made for what each channel is (kick, snare, clap, hat, open hat, 808)   -   press again for another one   -   Ctrl+Z goes back"); );
+  btn(1311, PADX + 114*UIS, hy, 22*UIS, 22*UIS, "", 0) ? ( rnd_menu(); );
+  c_dim();
+  gfx_line(PADX + 121*UIS, hy + 9*UIS, PADX + 125*UIS, hy + 13*UIS, 1);
+  gfx_line(PADX + 125*UIS, hy + 13*UIS, PADX + 129*UIS, hy + 9*UIS, 1);
+  inr(PADX + 114*UIS, hy, 22*UIS, 22*UIS) ? ( hint("more random tools: only the selected channel, vary, density, Euclidean rhythms"); );
+  btn(1312, PADX + 142*UIS, hy, 58*UIS, 22*UIS, "VARY", 0) ? ( c = 0; loop(GLB[G_NCH], rnd_vary(c); c += 1; ); changed(); );
+  inr(PADX + 142*UIS, hy, 58*UIS, 22*UIS) ? ( hint("VARY: small random changes to the whole beat, the groove stays"); );
   lab(gx, hy + 5*UIS, 60*UIS, "PATTERN");
   i = 0;
   loop(NPAT,
@@ -2734,7 +3466,238 @@ function draw_graph(y, h) local(c, p, nst, s, st, sp, x, w, ce, vv, lane, scl, m
 );
 
 // ------------------------------------------------------------ channel panel
-function draw_chpanel(x, y, w, h) local(c, p, rt, kx, ky) (
+// ------------------------------------------------------------ channel FX + shared space
+// knob tooltip: puts a description in front of the knob's own hint (value + how to use it)
+function ktip(x, y, s) ( inr(x, y, KW, KH) ? ( strcpy(#htmp, #hint); sprintf(#hint, "%s   -   %s", s, #htmp); ); );
+
+function eq_x(f) ( eq_gx + eq_gw*log(f/20)/log(1000); );
+function eq_y(db) ( eq_gy + eq_gh*0.5 - db*(eq_gh*0.5 - 7*UIS)/18; );
+
+function draw_eq(c, p, x, y, w, h) local(i, j, key, fz, tot, b, xx, yy, y0, px, py, best, bd, dd, nx, ny, f, on, fine, bp, gl) (
+  eq_gx = x; eq_gy = y; eq_gw = w; eq_gh = h;
+  col(0.066, 0.07, 0.081); rr(x, y, w, h);
+  gfx_setfont(4);
+  i = 0;
+  loop(8,
+    f = (i == 0 ? 50 : (i == 1 ? 100 : (i == 2 ? 200 : (i == 3 ? 500 : (i == 4 ? 1000 : (i == 5 ? 2000 : (i == 6 ? 5000 : 10000)))))));
+    xx = eq_x(f);
+    col(0.12, 0.125, 0.145); gfx_line(xx, y + 2*UIS, xx, y + h - 2*UIS);
+    (f == 100 || f == 1000 || f == 10000) ? (
+      c_faint(); txtl(xx + 3*UIS, y + h - 14*UIS, 30*UIS, 12*UIS, (f == 100 ? "100" : (f == 1000 ? "1k" : "10k")));
+    );
+    i += 1;
+  );
+  i = -2;
+  loop(5,
+    yy = eq_y(i*6);
+    (i == 0 ? col(0.2, 0.21, 0.24) : col(0.11, 0.115, 0.135));
+    gfx_line(x + 2*UIS, yy, x + w - 2*UIS, yy);
+    i += 1;
+  );
+  // curve, cached until a band changes
+  key = c*1000 + w*0.0137 + srate*0.0000001;
+  i = 0; loop(12, key += p[P_EHP + i]*(i*7.31 + 1.17); i += 1; );
+  key != eq_key ? (
+    eq_key = key;
+    eq_npt = clamp(floor(w/(2*UIS)), 16, 480);
+    j = 0;
+    loop(eq_npt,
+      fz = 20*(1000^(j/(eq_npt - 1)));
+      tot = 0; b = 0;
+      loop(6, eqg_band_params(p, b); eg_on ? ( tot += 20*log10(max(0.000001, eqg_mag(fz))); ); b += 1; );
+      ECUR[j] = tot;
+      j += 1;
+    );
+  );
+  y0 = eq_y(0);
+  bp = p[P_FXBYP];
+  chcol(c, 1); gfx_a = (bp ? 0.05 : 0.14);
+  j = 0;
+  loop(eq_npt, xx = x + w*j/(eq_npt - 1); gfx_line(xx, y0, xx, eq_y(clamp(ECUR[j], -20, 20))); j += 1; );
+  chcol(c, 1); gfx_a = (bp ? 0.35 : 1);
+  px = x; py = eq_y(clamp(ECUR[0], -20, 20)); j = 1;
+  loop(eq_npt - 1,
+    xx = x + w*j/(eq_npt - 1); yy = eq_y(clamp(ECUR[j], -20, 20));
+    gfx_line(px, py, xx, yy, 1); gfx_line(px, py + 1, xx, yy + 1, 1);
+    px = xx; py = yy; j += 1;
+  );
+  gfx_a = 1;
+  gfx_setfont(6); c_faint(); txtl(x + 7*UIS, y + 4*UIS, 40*UIS, 12*UIS, "EQ");
+  // bands
+  best = -1; bd = 11*UIS;
+  b = 0;
+  loop(6,
+    nx = eq_x(clamp(p[EQPO[b]], 20, 20000)); ny = (EQGO[b] >= 0 ? eq_y(p[EQGO[b]]) : y0);
+    dd = sqrt((mx - nx)^2 + (my - ny)^2);
+    (dd < bd && drag == 0) ? ( bd = dd; best = b; );
+    b += 1;
+  );
+  (drag >= 5100 && drag < 5106) ? ( best = drag - 5100; );
+  b = 0;
+  loop(6,
+    nx = eq_x(clamp(p[EQPO[b]], 20, 20000)); ny = (EQGO[b] >= 0 ? eq_y(p[EQGO[b]]) : y0);
+    eqg_band_params(p, b); on = eg_on;
+    i = (b*3 + 1) % 8;
+    col(PAL[i*3], PAL[i*3 + 1], PAL[i*3 + 2]);
+    on ? ( gfx_circle(nx, ny, (b == best ? 6 : 4.5)*UIS, 1, 1); ) : (
+      gfx_a = 0.75; gfx_circle(nx, ny, (b == best ? 6 : 4.5)*UIS, 0, 1); gfx_a = 1;
+    );
+    b += 1;
+  );
+  best >= 0 ? (
+    lclick ? (
+      lclick = 0;
+      dbl_check(5100 + best) ? (
+        p[EQPO[best]] = EQDF[best];
+        EQGO[best] >= 0 ? ( p[EQGO[best]] = 0; );
+        EQQO[best] >= 0 ? ( p[EQQO[best]] = 1; );
+        changed();
+      ) : (
+        drag = 5100 + best; eq_dmx = mx; eq_dmy = my; eq_df = p[EQPO[best]];
+        eq_dg = (EQGO[best] >= 0 ? p[EQGO[best]] : 0);
+      );
+    );
+    drag == 5100 + best ? (
+      fine = ((cap & 12) ? 0.25 : 1);
+      xx = eq_x(clamp(eq_df, 20, 20000)) + (mx - eq_dmx)*fine;
+      p[EQPO[best]] = clamp(20*(1000^((xx - x)/w)), 20, 20000);
+      EQGO[best] >= 0 ? ( p[EQGO[best]] = clamp(eq_dg + (eq_dmy - my)*fine*18/(h*0.5 - 7*UIS), -18, 18); );
+      changed();
+    );
+    (wheel != 0 && drag == 0) ? (
+      EQQO[best] >= 0 ? ( p[EQQO[best]] = clamp(p[EQQO[best]]*(wheel > 0 ? 1.15 : 1/1.15), 0.2, 12); ) : (
+        EQGO[best] >= 0 ? ( p[EQGO[best]] = clamp(p[EQGO[best]] + (wheel > 0 ? 0.5 : -0.5), -18, 18); ) : (
+          p[EQPO[best]] = clamp(p[EQPO[best]]*(wheel > 0 ? 1.08 : 1/1.08), 20, 20000); ); );
+      wheel = 0; changed();
+    );
+    f = p[EQPO[best]];
+    gl = (EQGO[best] >= 0 ? p[EQGO[best]] : 0);
+    best == 0 ? ( f <= 20.5 ? ( strcpy(#eqr, "LOW CUT   off"); ) : ( sprintf(#eqr, "LOW CUT   %s", fmt_hz(f)); ); );
+    best == 5 ? ( f >= 19900 ? ( strcpy(#eqr, "HIGH CUT   off"); ) : ( sprintf(#eqr, "HIGH CUT   %s", fmt_hz(f)); ); );
+    best == 1 ? ( sprintf(#eqr, "LOW SHELF   %s   %s", fmt_hz(f), fmt_db(gl)); );
+    best == 4 ? ( sprintf(#eqr, "HIGH SHELF   %s   %s", fmt_hz(f), fmt_db(gl)); );
+    (best == 2 || best == 3) ? ( sprintf(#eqr, "%s   %s   %s   Q %.2f", (best == 2 ? "LOW MID" : "HIGH MID"), fmt_hz(f), fmt_db(gl), p[EQQO[best]]); );
+    gfx_setfont(4); c_text(); txtr(x, y + 3*UIS, w - 8*UIS, 14*UIS, #eqr);
+    sprintf(#hint, "%s   -   drag: frequency (left / right)%s   -   wheel: %s   -   double-click: reset   -   Shift: fine", #eqr,
+            (EQGO[best] >= 0 ? " and boost / cut (up / down)" : ""),
+            (EQQO[best] >= 0 ? "width (Q)" : (EQGO[best] >= 0 ? "boost / cut" : "frequency")));
+  ) : (
+    inr(x, y, w, h) ? ( hint("EQ: low cut, low shelf, two mids, high shelf, high cut   -   drag a dot to shape the sound, the line shows the result   -   wheel on a mid dot: width   -   double-click a dot: reset it"); );
+  );
+);
+
+// sidechain source picker
+function key_sel(x, y, p, c) local(hv, k, r, i) (
+  hv = inr(x + 4*UIS, y + 4*UIS, KW - 8*UIS, 22*UIS);
+  (hv ? col(0.22, 0.23, 0.26) : col(0.155, 0.165, 0.185));
+  rr(x + 4*UIS, y + 4*UIS, KW - 8*UIS, 22*UIS);
+  k = floor(p[P_CKEY]) - 1;
+  gfx_setfont(4); c_text();
+  (k >= 0 && k < GLB[G_NCH] && k != c) ? ( txtc(x + 6*UIS, y + 4*UIS, KW - 12*UIS, 22*UIS, 200 + k); ) :
+                                          ( txtc(x + 6*UIS, y + 4*UIS, KW - 12*UIS, 22*UIS, "self"); );
+  c_dim(); txtc(x, y + 31*UIS, KW, 14*UIS, "SIDECHAIN");
+  inr(x, y, KW, KH) ? (
+    hint("SIDECHAIN: what drives the compressor   -   self = normal compression   -   choose the kick on the 808 so it ducks under the kick (THRESH low, RATIO high)");
+    (lclick && hv) ? (
+      lclick = 0;
+      strcpy(#m, (k < 0 ? "!Self (normal compression)|" : "Self (normal compression)|"));
+      i = 0;
+      loop(GLB[G_NCH],
+        strlen(200 + i) > 0 ? ( strcpy(#ksn, 200 + i); ) : ( sprintf(#ksn, "Channel %d", i + 1); );
+        sprintf(#mt, "|%s%s%s", (i == c ? "#" : ""), (i == k ? "!" : ""), #ksn);
+        strcat(#m, #mt);
+        i += 1;
+      );
+      gfx_x = x + 4*UIS; gfx_y = y + 26*UIS;
+      r = gfx_showmenu(#m);
+      r == 1 ? ( p[P_CKEY] = 0; changed(); );
+      r >= 2 ? ( p[P_CKEY] = r - 1; changed(); );
+    );
+  );
+);
+
+function draw_fxtab(c, p, x, y, w) local(kx, ky, f, gr, mw) (
+  gfx_setfont(4); c_faint();
+  p[P_MODE] == 0 ? (
+    txtl(x + 14*UIS, y + 34*UIS, w - 28*UIS, 14*UIS, "EQ  >  DRIVE  >  COMPRESSOR  >  sends to the shared reverb / delay");
+    draw_eq(c, p, x + 12*UIS, y + 52*UIS, w - 24*UIS, 92*UIS);
+    kx = x + 8*UIS; ky = y + 150*UIS;
+    knob(2301, kx, ky, p + P_DRV, 0, 1, 0, 0, "DRIVE", 31);
+    ktip(kx, ky, "DRIVE: analog-style saturation, from warmth and punch to gritty distortion (the volume stays matched)");
+    knob(2302, kx + KW, ky, p + P_CTHR, -40, 0, 0, 0, "THRESH", 32);
+    ktip(kx + KW, ky, "COMPRESSOR threshold: sound above this level is turned down (0 dB = off)");
+    knob(2303, kx + 2*KW, ky, p + P_CRAT, 0, 1, 0, 0, "RATIO", 33);
+    ktip(kx + 2*KW, ky, "COMPRESSOR ratio: how strongly it turns down above the threshold (off, gentle 2:1 ... hard 20:1)");
+    key_sel(kx + 3*KW, ky, p, c);
+    knob(2305, kx + 4*KW, ky, p + P_RVS, 0, 1, 0, 0, "REVERB", 31);
+    ktip(kx + 4*KW, ky, "REVERB send: how much of this channel goes to the shared plate reverb (settings: SPACE tab)");
+    knob(2306, kx + 5*KW, ky, p + P_DLS, 0, 1, 0, 0, "DELAY", 31);
+    ktip(kx + 5*KW, ky, "DELAY send: how much of this channel goes to the shared tempo delay (settings: SPACE tab)");
+    ky += KH + 6*UIS;
+    knob(2307, kx, ky, p + P_HUM, 0, 1, 0, 0, "HUMANIZE", 31);
+    ktip(kx, ky, "HUMANIZE: small random timing (up to 15 ms) and velocity (up to 30%) changes on every hit, different on every loop");
+    // compressor gain-reduction meter
+    f = FXS + c*FXSZ;
+    GRM[c] = max(GRM[c]*0.85, f[90]); f[90] = 0;
+    gr = GRM[c]; mw = 2*KW - 16*UIS;
+    col(0.13, 0.135, 0.155); rr(kx + KW + 8*UIS, ky + 10*UIS, mw, 6*UIS);
+    gr > 0.05 ? ( col(0.95, 0.66, 0.3); rr(kx + KW + 8*UIS, ky + 10*UIS, max(2*UIS, mw*min(1, gr/24)), 6*UIS); );
+    gfx_setfont(4); c_dim();
+    sprintf(#grs, "COMP  %s", (gr > 0.05 ? "" : "  no reduction"));
+    gr > 0.05 ? ( sprintf(#grs, "COMP  -%.1f dB", gr); );
+    txtl(kx + KW + 8*UIS, ky + 20*UIS, mw, 14*UIS, #grs);
+    inr(kx + KW, ky, 2*KW, KH) ? ( hint("how much the compressor is turning the sound down right now"); );
+    toggle(2308, kx + 3*KW + 6*UIS, ky + 6*UIS, 2*KW - 12*UIS, 22*UIS, "BYPASS FX", p + P_FXBYP);
+    inr(kx + 3*KW + 6*UIS, ky + 6*UIS, 2*KW - 12*UIS, 22*UIS) ? ( hint("BYPASS FX: hear this channel without its EQ, drive and compressor (sends stay on)"); );
+    btn(2309, kx + 5*KW + 4*UIS, ky + 6*UIS, KW - 8*UIS, 22*UIS, "SPACE", 0) ? ( GLB[G_CHTAB] = 2; changed(); );
+    inr(kx + 5*KW + 4*UIS, ky + 6*UIS, KW - 8*UIS, 22*UIS) ? ( hint("open the shared reverb and delay settings"); );
+  ) : (
+    txtl(x + 14*UIS, y + 34*UIS, w - 28*UIS, 14*UIS, "MIDI OUT channel: put audio effects on the instrument's track in REAPER");
+    kx = x + 8*UIS; ky = y + 56*UIS;
+    knob(2307, kx, ky, p + P_HUM, 0, 1, 0, 0, "HUMANIZE", 31);
+    ktip(kx, ky, "HUMANIZE: small random timing (up to 15 ms) and velocity (up to 30%) changes on every note, different on every loop");
+    gfx_setfont(4); c_faint();
+    txtl(kx + KW + 10*UIS, ky + 8*UIS, w - KW - 40*UIS, 14*UIS, "HUMANIZE works on MIDI out too: every note moves a little in time");
+    txtl(kx + KW + 10*UIS, ky + 24*UIS, w - KW - 40*UIS, 14*UIS, "and velocity, differently on every loop, so the beat breathes.");
+  );
+);
+
+function draw_spacetab(x, y, w) local(kx, ky) (
+  gfx_setfont(4); c_faint();
+  txtl(x + 14*UIS, y + 34*UIS, w - 28*UIS, 14*UIS, "shared by all channels  -  each channel sends with its REVERB / DELAY knobs (FX tab)");
+  kx = x + 8*UIS; ky = y + 54*UIS;
+  gfx_setfont(6); c_dim(); txtl(kx + 6*UIS, ky, 200*UIS, 14*UIS, "REVERB   -   PLATE");
+  ky += 16*UIS;
+  knob(2401, kx, ky, GLB + G_RVSIZE, 0, 1, 0.6, 0, "SIZE", 0);
+  ktip(kx, ky, "SIZE: from a small tight room to a big plate");
+  knob(2402, kx + KW, ky, GLB + G_RVDEC, 0, 1, 0.55, 0, "DECAY", 0);
+  ktip(kx + KW, ky, "DECAY: how long the reverb rings");
+  knob(2403, kx + 2*KW, ky, GLB + G_RVTONE, 0, 1, 0.55, 0, "TONE", 0);
+  ktip(kx + 2*KW, ky, "TONE: dark and warm (left) to bright and airy (right)");
+  knob(2404, kx + 3*KW, ky, GLB + G_RVPRE, 0, 250, 15, 0, "PRE-DELAY", 36);
+  ktip(kx + 3*KW, ky, "PRE-DELAY: a short gap before the reverb starts, keeps the hit clear");
+  knob(2405, kx + 4*KW, ky, GLB + G_RVLVL, 0, 1, 0.8, 0, "LEVEL", 0);
+  ktip(kx + 4*KW, ky, "reverb level (return)");
+  ky += KH + 8*UIS;
+  gfx_setfont(6); c_dim(); txtl(kx + 6*UIS, ky + 2*UIS, 200*UIS, 14*UIS, "DELAY   -   TEMPO SYNCED");
+  toggle(2411, kx + 4*KW, ky - 2*UIS, 2*KW - 8*UIS, 18*UIS, "PING-PONG", GLB + G_DLPP);
+  inr(kx + 4*KW, ky - 2*UIS, 2*KW - 8*UIS, 18*UIS) ? ( hint("PING-PONG: the echoes bounce left and right"); );
+  ky += 18*UIS;
+  knob(2406, kx, ky, GLB + G_DLDIV, 0, 13, 7, 1, "TIME", 35);
+  ktip(kx, ky, "TIME: echo length in notes, 1/32 to 1 bar (D = dotted, T = triplet)");
+  knob(2407, kx + KW, ky, GLB + G_DLFB, 0, 0.95, 0.35, 0, "FEEDBACK", 0);
+  ktip(kx + KW, ky, "FEEDBACK: how many echoes");
+  knob(2408, kx + 2*KW, ky, GLB + G_DLTONE, 0, 1, 0.55, 0, "TONE", 0);
+  ktip(kx + 2*KW, ky, "TONE: darker (left) or brighter (right) echoes, the low end always stays clean");
+  knob(2409, kx + 3*KW, ky, GLB + G_DLLVL, 0, 1, 0.7, 0, "LEVEL", 0);
+  ktip(kx + 3*KW, ky, "delay level (return)");
+  knob(2410, kx + 4*KW, ky, GLB + G_DL2RV, 0, 1, 0.2, 0, "TO REVERB", 0);
+  ktip(kx + 4*KW, ky, "TO REVERB: send the echoes into the reverb too");
+  gfx_setfont(4); c_faint();
+  txtl(kx + 6*UIS, ky + KH + 12*UIS, w - 40*UIS, 14*UIS, "tip: a little reverb on snare and clap, a 1/8D or 1/4 delay on a perc or open hat");
+);
+
+function draw_chpanel(x, y, w, h) local(c, p, rt, kx, ky, tab) (
   col(0.098, 0.102, 0.117); rr(x, y, w, h);
   col(0.15, 0.155, 0.175); gfx_roundrect(x, y, w - 1, h - 1, 3*UIS);
   c = GLB[G_SELCH];
@@ -2742,25 +3705,30 @@ function draw_chpanel(x, y, w, h) local(c, p, rt, kx, ky) (
     gfx_setfont(2); c_faint(); txtc(x, y, w, h, "no channel selected");
   ) : (
     p = chp(c); rt = rtp(c);
+    tab = clamp(floor(GLB[G_CHTAB] + 0.5), 0, 2);
     chcol(c, 1); gfx_circle(x + 16*UIS, y + 19*UIS, 5*UIS, 1, 1);
     gfx_setfont(5); c_text();
-    strlen(200 + c) > 0 ? ( txtl(x + 28*UIS, y + 7*UIS, w - 190*UIS, 24*UIS, 200 + c); ) : ( txtl(x + 28*UIS, y + 7*UIS, w - 190*UIS, 24*UIS, "(empty)"); );
-    seg(2001, x + w - 156*UIS, y + 8*UIS, 144*UIS, 22*UIS, p + P_MODE, 2, "SAMPLER", "MIDI OUT", 0, 0);
-    inr(x + w - 156*UIS, y + 8*UIS, 144*UIS, 22*UIS) ? ( hint("SAMPLER: play audio inside Palmos   -   MIDI OUT: send notes to an instrument on another track"); );
+    strlen(200 + c) > 0 ? ( txtl(x + 28*UIS, y + 7*UIS, w - 228*UIS, 24*UIS, 200 + c); ) : ( txtl(x + 28*UIS, y + 7*UIS, w - 228*UIS, 24*UIS, "(empty)"); );
+    seg(2002, x + w - 192*UIS, y + 8*UIS, 180*UIS, 22*UIS, GLB + G_CHTAB, 3, "SOUND", "FX", "SPACE", 0);
+    inr(x + w - 192*UIS, y + 8*UIS, 180*UIS, 22*UIS) ? ( hint("SOUND: the sample or MIDI settings of this channel   -   FX: EQ, drive, compressor, reverb / delay sends and humanize of this channel   -   SPACE: the shared reverb and delay"); );
+    tab == 1 ? ( draw_fxtab(c, p, x, y, w); );
+    tab == 2 ? ( draw_spacetab(x, y, w); );
+    tab == 0 ? (
+    seg(2001, x + w - 156*UIS, y + 32*UIS, 144*UIS, 18*UIS, p + P_MODE, 2, "SAMPLER", "MIDI OUT", 0, 0);
+    inr(x + w - 156*UIS, y + 32*UIS, 144*UIS, 18*UIS) ? ( hint("SAMPLER: play audio inside Palmos   -   MIDI OUT: send notes to an instrument on another track"); );
     gfx_setfont(4); c_faint();
     p[P_MODE] == 0 ? (
-      p[P_BUILTIN] > 0 ? ( strcpy(#stt, "built-in sound  -  drop an audio file here to replace it"); ) : (
+      p[P_BUILTIN] > 0 ? ( strcpy(#stt, "built-in sound  -  drop a file to replace"); ) : (
         p[P_HASFILE] ? (
           rt[RT_MISS] ? ( strcpy(#stt, "FILE NOT FOUND: "); col(0.95, 0.45, 0.4); ) : ( strcpy(#stt, ""); );
           strcat(#stt, 100 + c);
         ) : ( strcpy(#stt, "empty  -  drop an audio file here"); );
       );
     ) : (
-      sprintf(#stt, "MIDI ch %d  -  roll pitch as %s  -  cutoff lane -> %s", p[P_MCH],
-              (p[P_PBMODE] ? "pitch bend" : "notes"), (p[P_MCC] >= 1 ? "CC" : "off"));
+      sprintf(#stt, "MIDI ch %d  -  pitch as %s", p[P_MCH], (p[P_PBMODE] ? "pitch bend" : "notes"));
     );
-    txtl(x + 14*UIS, y + 32*UIS, w - 28*UIS, 14*UIS, #stt);
-    kx = x + 8*UIS; ky = y + 52*UIS;
+    txtl(x + 14*UIS, y + 34*UIS, w - 180*UIS, 14*UIS, #stt);
+    kx = x + 8*UIS; ky = y + 56*UIS;
     p[P_MODE] == 0 ? (
       knob(2101, kx + 0*KW, ky, p + P_VOL, 0, 1, 0.8, 0, "VOLUME", 8);
       knob(2102, kx + 1*KW, ky, p + P_PAN, -1, 1, 0, 0, "PAN", 1);
@@ -2803,6 +3771,7 @@ function draw_chpanel(x, y, w, h) local(c, p, rt, kx, ky) (
       gfx_setfont(4); c_faint();
       sprintf(#stt, "Route: send from this track to the instrument track,  MIDI: channel %d -> All,  Audio: None", p[P_MCH]);
       txtl(kx + 6*UIS, ky, w - 30*UIS, 14*UIS, #stt);
+    );
     );
   );
 );
@@ -3122,23 +4091,25 @@ function draw_tip() local(i, w, h, bw, bh, tx, ty, lh, mw) (
 );
 
 function help_tab(i) (
-  (i == 0 ? "About" : (i == 1 ? "Quick start" : (i == 2 ? "Steps & rolls" : (i == 3 ? "Sound & MIDI" : (i == 4 ? "Patterns & export" : "Keys & tips")))));
+  (i == 0 ? "About" : (i == 1 ? "Quick start" : (i == 2 ? "Steps & rolls" : (i == 3 ? "Sound & MIDI" : (i == 4 ? "FX & space" : (i == 5 ? "Patterns & export" : "Keys & tips"))))));
 );
 
 function help_text(i) (
   i == 0 ? (
-"#PALMOS  -  step sequencer & sampler for REAPER||Palmos (Greek for 'pulse') is a channel-rack step sequencer made for modern beat making: rolls of any density, triplets and any tuplet, 808 slides, and control of velocity, pitch, filter and pan for every single hit.||Every channel is either a SAMPLER, which plays audio inside Palmos, or MIDI OUT, which drives any instrument on another track. On top of that: patterns A to H, conditions, swing, polymeter, live playing and recording from a MIDI keyboard, and export of the pattern to the timeline as MIDI.||#How the screen is organised|- Top bar: meter, grid, bars, tempo, swing, master, position, UI size, add channel.|- Channel rack: one row per channel. Left: mute, solo, name, volume and pan. Right: the steps.|- Graph: velocity, pitch, cutoff or pan of every step of the selected channel.|- Bottom left: the sound of the selected channel. Bottom right: the selected step, its hits and lanes.||#Getting help|- Turn TIPS on (bottom right) and rest the mouse on anything: a note explains what it does.|- The line at the very bottom always shows the same help for whatever is under the mouse.||Version 0.5.0  -  made by apoplous.tech with Claude.";
+"#PALMOS  -  step sequencer & sampler for REAPER||Palmos (Greek for 'pulse') is a channel-rack step sequencer made for modern beat making: rolls of any density, triplets and any tuplet, 808 slides, and control of velocity, pitch, filter and pan for every single hit.||Every channel is either a SAMPLER, which plays audio inside Palmos, or MIDI OUT, which drives any instrument on another track. On top of that: patterns A to H, conditions, swing, polymeter, live playing and recording from a MIDI keyboard, and export of the pattern to the timeline as MIDI.||#How the screen is organised|- Top bar: meter, grid, bars, tempo, swing, master, position, UI size, add channel.|- Channel rack: one row per channel. Left: mute, solo, name, volume and pan. Right: the steps.|- Graph: velocity, pitch, cutoff or pan of every step of the selected channel.|- Bottom left: the sound of the selected channel. Bottom right: the selected step, its hits and lanes.||#Getting help|- Turn TIPS on (bottom right) and rest the mouse on anything: a note explains what it does.|- The line at the very bottom always shows the same help for whatever is under the mouse.||Version 0.6.0  -  made by apoplous.tech with Claude.";
   ) : ( i == 1 ? (
-"#Your first beat in two minutes|1. Press play in REAPER. The demo pattern plays (built-in kick, snare, clap, hats and 808).|2. Click a step to switch it on. Click it again to switch it off. Hold the right button and drag to erase.|3. Click a channel name to select it and hear it. Its sound is in the panel at the bottom left.|4. Load your own sounds: drag audio files from Explorer / Finder or from REAPER's Media Explorer onto a channel. Drop them on empty space to add new channels.|5. Make a hi-hat roll: rest the mouse on a step and turn the wheel down. Each notch adds a hit.|6. Shape the roll in the step editor (bottom right): pick a shape for VELOCITY or PITCH, or draw the bars.|7. Make the pattern longer with BARS (+ or x2), change the grid with GRID, the meter with METER.|8. Use another pattern (B, C ...) for the chorus, and automate the Pattern parameter in REAPER to switch.||#Good to know|- Everything is saved with the REAPER project, and REAPER's undo works for every change.|- Double-click any value box, or right-click any knob, to type an exact value.";
+"#Your first beat in two minutes|1. Press play in REAPER. The demo pattern plays (built-in kick, snare, clap, hats and 808).|2. Click a step to switch it on. Click it again to switch it off. Hold the right button and drag to erase.|3. Click a channel name to select it and hear it. Its sound is in the panel at the bottom left.|4. Load your own sounds: drag audio files from Explorer / Finder or from REAPER's Media Explorer onto a channel. Drop them on empty space to add new channels.|5. Make a hi-hat roll: rest the mouse on a step and turn the wheel down. Each notch adds a hit.|6. Shape the roll in the step editor (bottom right): pick a shape for VELOCITY or PITCH, or draw the bars.|7. Make the pattern longer with BARS (+ or x2), change the grid with GRID, the meter with METER.|8. Use another pattern (B, C ...) for the chorus, and automate the Pattern parameter in REAPER to switch.|9. Out of ideas? RANDOM BEAT (above the channel names) makes a new beat every time you press it.||#Good to know|- Everything is saved with the REAPER project, and REAPER's undo works for every change.|- Double-click any value box, or right-click any knob, to type an exact value.";
   ) : ( i == 2 ? (
 "#Steps|- Click: switch on and select. Click a selected step: switch off.|- Right-drag: erase.  Shift + right-click: reset the step completely.|- Wheel down / up: more / fewer hits.  Shift + wheel: velocity.  Ctrl + wheel: span.||#Split, span and triplets|- SPAN makes one step cover several grid steps. SPLIT / ROLL divides it into equal hits.|- Example: on a 1/16 grid, span 4 with 3 hits is a quarter-note triplet (or ROLLS... > Quarter-note triplet).|- Click a hit in the HITS strip to mute it: great for stutters and broken rolls.||#Per-hit lanes (for split steps)|- VELOCITY, PITCH, CUTOFF and PAN: draw with the mouse; Shift or Ctrl for fine moves; wheel for one step; double-click to reset.|- Shapes: rise, fall, up-and-down, down-and-up, random, flat and alternate (ping-pong). The box next to the name sets how far they go.|- TIMING: even, speeding up (hits get closer) or slowing down.|- GLIDE: pitch and filter move smoothly from hit to hit.||#Step options|- SLIDE: the previous note of the channel glides into this one (808).|- COND: play only on some loops. 1:4 = only the 1st of every 4 loops, 4:4 = only the 4th (fills).|- NUDGE moves the step a little in time, GATE sets the note length, CHANCE the probability.|- ROLLS...: ready-made rolls and triplets, and 4 slots for your own presets (saved with the project).";
   ) : ( i == 3 ? (
 "#Sampler channels|- VOLUME, PAN, PITCH, ATTACK, DECAY (full = whole sample), START (sample offset).|- Filter OFF / LP / HP / BP with CUTOFF and RESO.|- CHOKE: channels in the same group cut each other (closed hat stops the open hat).|- CUT SELF: a new hit stops the previous one of the same channel. REVERSE plays backwards.|- OUTPUT: send the channel to pins 3/4, 5/6 ... (raise the track's channel count and use receives to mix them separately).||#808 lines|- Select the 808, open the GRAPH and choose PITCH: draw the notes over the steps.|- Toggle SLIDE per step in the row under the pitch bars. The slide time is in the channel panel.||#MIDI out channels|- Switch the channel to MIDI OUT, choose its MIDI CHANNEL and NOTE.|- Route it: on the Palmos track add a send to the instrument's track, with Audio: None and MIDI: <channel> -> All. One Palmos can drive many instruments this way.|- ROLL PITCH AS: NOTES (different notes) or PITCH BEND (same note + bend: true slides on any synth).|- The CUTOFF lane can send any CC, the PAN lane sends CC10 (PAN > CC10).||#Typing values|- Right-click a knob or double-click a value box and type: -6 (dB), 2.5k (Hz), 250 ms, L30 (pan), C3 (note).";
   ) : ( i == 4 ? (
+"#Channel effects (FX tab, sampler channels)|- EQ: six dots on the curve. Drag a dot: left / right = frequency, up / down = boost or cut. Wheel on a mid dot: width (Q). Double-click: reset. The outer dots are low cut and high cut.|- DRIVE: analog-style saturation. A little adds warmth and punch, more turns into distortion. The volume stays matched.|- THRESH + RATIO: compressor. SIDECHAIN: let another channel push this one down (the 808 ducks under the kick).|- REVERB / DELAY: how much this channel sends to the shared reverb and delay.|- HUMANIZE: small random timing and velocity changes, different on every loop (MIDI out too).|- BYPASS FX: compare with and without the effects.||#Reverb and delay (SPACE tab, shared)|- REVERB: a plate (Dattorro). SIZE, DECAY, TONE, PRE-DELAY, LEVEL.|- DELAY: tempo-synced echo. TIME (1/32 to 1 bar, dotted, triplet), FEEDBACK, TONE, PING-PONG, LEVEL, TO REVERB.||#Random beats|- RANDOM BEAT (above the channel names): a new trap beat on every channel, built for what each channel is. Press again for another one; Ctrl+Z goes back.|- VARY: small changes, the groove stays. The arrow: only the selected channel, density, Euclidean rhythms.";
+  ) : ( i == 5 ? (
 "#Patterns A to H|- Click a letter to switch. A small mark under a letter means that pattern has notes.|- Right-click a letter: copy the current pattern into it, or clear it.|- In REAPER, automate the 'Pattern' parameter of Palmos to switch patterns along the song.||#Bars, grid and zoom|- BARS: - / + to remove or add a bar, x2 to double the pattern and copy everything.|- Right-click a bar number on the ruler: copy, paste, clear or duplicate that bar.|- ZOOM - / FIT / +. Wheel over the ruler scrolls, Ctrl + wheel zooms. FOLLOW turns the page while playing.||#Meter and tempo|- METER: follow the project or pick your own (7/8, 5/4 ...), or type one. GRID can be straight or triplet.|- TEMPO: follow the project or run Palmos at its own BPM.|- Polymeter: right-click a channel name > Length, to give a channel its own loop length.||#Export to the timeline (MIDI)|- Once per session run the script Palmos_MIDI_Export (Actions > New action > Load ReaScript the first time). The dot on EXPORT MIDI turns green.|- EXPORT MIDI writes the current pattern at the edit cursor: one MIDI item on the selected track, or one new track per channel.";
   ) : (
 "#Keyboard|If REAPER reacts to the keys instead of Palmos, enable 'Send all keyboard input to plug-in' in the FX window menu.|- Ctrl+C / Ctrl+V: copy / paste the selected step.  Del: clear it.  Enter: switch it on / off.|- Arrows: move the selection.  Shift + Left / Right: shift the whole row.|- Double-click a channel name to rename it.||#Playing and recording from a MIDI keyboard|- KEYS on: notes from the chosen note upwards play the channels (1st note = 1st channel). Arm the track and turn input monitoring on.|- REC: while playing, hits are written at the playhead; when stopped, at the selected step, which then moves on.|- Notes that don't belong to a channel pass through to the next plug-in.||#Mouse tricks|- Shift or Ctrl while dragging any control or lane = fine control.|- Double-click a knob = reset. Right-click a knob = type a value.||#Window|- UI SIZE Auto follows the window size. Fixed sizes shrink automatically if the window is too small.|- TIPS shows these notes next to the mouse. HELP opens this guide.";
-  ); ); ); ); );
+  ); ); ); ); ); );
 );
 
 function draw_help() local(w, h, x, y, i, tx, tw, th, bw, ly, lh, first, key) (
@@ -3148,10 +4119,10 @@ function draw_help() local(w, h, x, y, i, tx, tw, th, bw, ly, lh, first, key) (
   col(0.1, 0.105, 0.12); rr(x, y, w, h);
   col(0.24, 0.25, 0.28); gfx_roundrect(x, y, w - 1, h - 1, 4*UIS);
   gfx_setfont(3); col(0.97, 0.97, 0.99); txtl(x + 22*UIS, y + 12*UIS, 120*UIS, 28*UIS, "PALMOS");
-  gfx_setfont(4); c_faint(); txtl(x + 112*UIS, y + 14*UIS, 300*UIS, 28*UIS, "user guide   v0.5.0");
+  gfx_setfont(4); c_faint(); txtl(x + 112*UIS, y + 14*UIS, 300*UIS, 28*UIS, "user guide   v0.6.0");
   btn(9001, x + w - 40*UIS, y + 14*UIS, 26*UIS, 24*UIS, "X", 0) ? ( help_open = 0; );
   i = 0; tx = x + 22*UIS;
-  loop(6,
+  loop(7,
     gfx_setfont(4); gfx_measurestr(help_tab(i), tw, th);
     bw = tw + 22*UIS;
     btn(9100 + i, tx, y + 50*UIS, bw, 24*UIS, help_tab(i), help_page == i) ? ( help_page = i; );
