@@ -183,6 +183,7 @@ static void audio_scan()
 static void audio_open()
 {
     audio_close();
+    A.bl.assign(16384, 0.f); A.br.assign(16384, 0.f);
     A.audio_error.clear();
     if (!A.ctx_ok) { A.audio_error = "no audio system"; return; }
     ma_device_config c = ma_device_config_init(ma_device_type_playback);
@@ -196,10 +197,9 @@ static void audio_open()
     c.dataCallback = audio_cb;
     for (auto &d : A.devices)
         if (!A.dev_name.empty() && widen(d.name) == A.dev_name) { c.playback.pDeviceID = &d.id; break; }
-    A.bl.assign(16384, 0.f); A.br.assign(16384, 0.f);
     if (ma_device_init(&A.ctx, &c, &A.dev) != MA_SUCCESS) {
         c.playback.pDeviceID = nullptr;                  // fall back to the default device
-        if (ma_device_init(&A.ctx, &c, &A.dev) != MA_SUCCESS) { A.audio_error = "the audio device did not open"; return; }
+        if (ma_device_init(&A.ctx, &c, &A.dev) != MA_SUCCESS) { A.audio_error = "no audio device"; A.engine.set_audio_format(48000, 2048); return; }
     }
     A.dev_ok = true;
     A.engine.set_audio_format(A.dev.sampleRate, 2048);
@@ -867,6 +867,14 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT m, WPARAM w, LPARAM l)
     case WM_PAINT: paint(h); return 0;
     case WM_TIMER: {
         static int tick = 0;
+        static DWORD last_proc = GetTickCount();
+        if (!A.dev_ok) {
+            // no audio device: keep Palmos running anyway (tempo, sample loading, song position), output discarded
+            DWORD now = GetTickCount();
+            uint32_t frames = (uint32_t)std::min<DWORD>(now - last_proc, 200) * 48;
+            last_proc = now;
+            if (frames && A.bl.size() >= frames) A.engine.process(A.bl.data(), A.br.data(), frames);
+        }
         if (A.rendering) { InvalidateRect(h, nullptr, FALSE); return 0; }
         palmos_frame();
         if (++tick % 3 == 0) {
@@ -1085,6 +1093,16 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR cmdline, int show)
     AdjustWindowRect(&r, WS_OVERLAPPEDWINDOW, FALSE);
     int ww = ini_int(L"window", L"w", r.right - r.left), wh = ini_int(L"window", L"h", r.bottom - r.top);
     int wx = ini_int(L"window", L"x", CW_USEDEFAULT), wy = ini_int(L"window", L"y", CW_USEDEFAULT);
+    {   // keep the window on the screen (small laptop screens)
+        RECT work;
+        SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
+        ww = std::min<int>(ww, work.right - work.left);
+        wh = std::min<int>(wh, work.bottom - work.top);
+        if (wx != CW_USEDEFAULT) {
+            wx = std::max<int>(work.left, std::min<int>(wx, work.right - ww));
+            wy = std::max<int>(work.top, std::min<int>(wy, work.bottom - wh));
+        }
+    }
     A.wnd = CreateWindowExW(WS_EX_ACCEPTFILES, wc.lpszClassName, L"Palmos", WS_OVERLAPPEDWINDOW, wx, wy, ww, wh, nullptr, nullptr, inst, nullptr);
     gfx_setup();
 
