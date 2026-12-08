@@ -1,5 +1,6 @@
 // Palmos Standalone for Windows: a native window around the Palmos engine.
-//  - top bar: FILE menu, PLAY / STOP, tempo, meter, position, level, audio device, MIDI input
+//  - top bar: FILE menu, PLAY / STOP, position, level, audio device, MIDI input
+//    (tempo and meter are set in Palmos itself)
 //  - below: Palmos itself (its own UI, drawn by ysfx into a frame buffer)
 //  - portable: settings and the pattern library live next to the .exe (or in %APPDATA%\Palmos
 //    when that folder is read-only); Palmos.jsfx is built into the .exe
@@ -89,10 +90,6 @@ struct App {
     struct Hot { RECT r; int id; };
     std::vector<Hot> hots;
     int hot = 0, pressed = 0;
-    HWND bpm_edit = nullptr;
-    bool bpm_drag = false;
-    int bpm_drag_y = 0;
-    double bpm_drag_v = 0;
     // export
     std::thread render_thread;
     std::atomic<bool> rendering{false};
@@ -107,7 +104,7 @@ struct App {
 };
 static App A;
 
-enum { H_FILE = 1, H_PLAY, H_BPM, H_METER, H_AUDIO, H_MIDI, H_POS };
+enum { H_FILE = 1, H_PLAY, H_AUDIO, H_MIDI };
 enum { TIMER_FRAME = 1 };
 static const UINT WM_APP_RENDER_DONE = WM_APP + 1;
 
@@ -551,8 +548,6 @@ static void text(HDC dc, const std::wstring &s, RECT r, COLORREF c, HFONT f, UIN
     DrawTextW(dc, s.c_str(), (int)s.size(), &r, fmt | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS);
 }
 
-static std::wstring meter_text() { return std::to_wstring(A.engine.meter_num()) + L"/" + std::to_wstring(A.engine.meter_den()); }
-static std::wstring bpm_text() { wchar_t b[32]; swprintf(b, 32, L"%.1f", A.engine.tempo()); return b; }
 
 static void draw_bar(HDC dc, int w)
 {
@@ -572,20 +567,11 @@ static void draw_bar(HDC dc, int w)
         x += bw + S(8);
         return r;
     };
-    auto label = [&](const std::wstring &s, int lw) {
-        RECT r = {x, y, x + lw, y + h};
-        text(dc, s, r, rgb(0.5, 0.52, 0.57), A.font, DT_RIGHT);
-        x += lw + S(6);
-    };
     button(H_FILE, S(64), L"FILE  \x25BE", false);
     x += S(6);
     bool pl = A.engine.is_playing();
     button(H_PLAY, S(86), pl ? L"\x25A0  STOP" : L"\x25B6  PLAY", pl, rgb(0.42, 0.85, 0.55));
-    label(L"BPM", S(30));
-    RECT br = button(H_BPM, S(66), bpm_text(), false);
-    if (A.bpm_edit) MoveWindow(A.bpm_edit, br.left + S(4), br.top + S(4), br.right - br.left - S(8), br.bottom - br.top - S(8), TRUE);
-    label(L"METER", S(46));
-    button(H_METER, S(58), meter_text() + L" \x25BE", false);
+    x += S(6);
     // position
     {
         double qn = A.engine.position_qn();
@@ -635,40 +621,6 @@ static int hit(int x, int y)
     return 0;
 }
 
-static void bpm_edit_end(bool commit)
-{
-    if (!A.bpm_edit) return;
-    if (commit) {
-        wchar_t b[32]; GetWindowTextW(A.bpm_edit, b, 32);
-        double v = _wtof(b);
-        if (v >= 20 && v <= 400) { A.engine.set_tempo(v); ini_set(L"transport", L"tempo", std::to_wstring(v)); }
-    }
-    HWND e = A.bpm_edit; A.bpm_edit = nullptr;
-    DestroyWindow(e);
-    SetFocus(A.wnd);
-    InvalidateRect(A.wnd, nullptr, FALSE);
-}
-static WNDPROC g_edit_proc = nullptr;
-static LRESULT CALLBACK bpm_edit_proc(HWND h, UINT m, WPARAM w, LPARAM l)
-{
-    if (m == WM_KEYDOWN && w == VK_RETURN) { bpm_edit_end(true); return 0; }
-    if (m == WM_KEYDOWN && w == VK_ESCAPE) { bpm_edit_end(false); return 0; }
-    if (m == WM_KILLFOCUS) { LRESULT r = CallWindowProcW(g_edit_proc, h, m, w, l); bpm_edit_end(true); return r; }
-    if (m == WM_CHAR && (w == VK_RETURN || w == VK_ESCAPE)) return 0;
-    return CallWindowProcW(g_edit_proc, h, m, w, l);
-}
-static void bpm_edit_begin()
-{
-    if (A.bpm_edit) return;
-    A.bpm_edit = CreateWindowExW(0, L"EDIT", bpm_text().c_str(), WS_CHILD | WS_VISIBLE | ES_CENTER | ES_AUTOHSCROLL, 0, 0, 10, 10, A.wnd, nullptr, A.inst, nullptr);
-    SendMessageW(A.bpm_edit, WM_SETFONT, (WPARAM)A.font_bold, TRUE);
-    g_edit_proc = (WNDPROC)SetWindowLongPtrW(A.bpm_edit, GWLP_WNDPROC, (LONG_PTR)bpm_edit_proc);
-    InvalidateRect(A.wnd, nullptr, FALSE);
-    UpdateWindow(A.wnd);
-    SetFocus(A.bpm_edit);
-    SendMessageW(A.bpm_edit, EM_SETSEL, 0, -1);
-}
-
 static void popup_at(HMENU m, int id_for_pos, std::vector<std::wstring> *, int *result)
 {
     RECT r{};
@@ -709,25 +661,6 @@ static void file_menu()
         MessageBoxW(A.wnd, about.c_str(), L"About Palmos", MB_ICONINFORMATION);
     }
     if (r == 8) PostMessageW(A.wnd, WM_CLOSE, 0, 0);
-}
-
-static void meter_menu()
-{
-    static const int M[][2] = {{2, 4}, {3, 4}, {4, 4}, {5, 4}, {6, 4}, {7, 4}, {3, 8}, {5, 8}, {6, 8}, {7, 8}, {9, 8}, {12, 8}, {5, 16}, {7, 16}};
-    HMENU m = CreatePopupMenu();
-    for (int i = 0; i < 14; ++i) {
-        std::wstring s = std::to_wstring(M[i][0]) + L"/" + std::to_wstring(M[i][1]);
-        bool cur = A.engine.meter_num() == M[i][0] && A.engine.meter_den() == M[i][1];
-        AppendMenuW(m, MF_STRING | (cur ? MF_CHECKED : 0), i + 1, s.c_str());
-    }
-    AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(m, MF_STRING | MF_GRAYED, 0, L"Palmos follows this when its METER is PROJECT");
-    int r = 0;
-    popup_at(m, H_METER, nullptr, &r);
-    if (r >= 1 && r <= 14) {
-        A.engine.set_meter(M[r - 1][0], M[r - 1][1]);
-        ini_set(L"transport", L"meter", meter_text());
-    }
 }
 
 static void audio_menu()
@@ -790,7 +723,6 @@ static void bar_click(int id)
     switch (id) {
     case H_FILE: file_menu(); break;
     case H_PLAY: A.engine.toggle(); break;
-    case H_METER: meter_menu(); break;
     case H_AUDIO: audio_menu(); break;
     case H_MIDI: midi_menu(); break;
     }
@@ -900,12 +832,6 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT m, WPARAM w, LPARAM l)
     case WM_MOUSEMOVE: {
         A.mx = GET_X_LPARAM(l); A.my = GET_Y_LPARAM(l);
         if (!A.mouse_in) { TRACKMOUSEEVENT t{sizeof t, TME_LEAVE, h, 0}; TrackMouseEvent(&t); A.mouse_in = true; }
-        if (A.bpm_drag) {
-            double d = (A.bpm_drag_y - A.my) * ((GetKeyState(VK_SHIFT) < 0) ? 0.05 : 0.5);
-            A.engine.set_tempo(std::round((A.bpm_drag_v + d) * 10) / 10);
-            InvalidateRect(h, nullptr, FALSE);
-            return 0;
-        }
         int ht = (A.my < A.bar_h && !A.palmos_capture) ? hit(A.mx, A.my) : 0;
         if (ht != A.hot) { A.hot = ht; RECT bar = {0, 0, 4000, A.bar_h}; InvalidateRect(h, &bar, FALSE); }
         palmos_mouse();
@@ -922,11 +848,6 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT m, WPARAM w, LPARAM l)
         if (A.rendering) return 0;
         if (A.my < A.bar_h && !A.palmos_capture) {
             int id = hit(A.mx, A.my);
-            if (id == H_BPM) {
-                if (m == WM_LBUTTONDBLCLK) { bpm_edit_begin(); return 0; }
-                if (m == WM_LBUTTONDOWN) { A.bpm_drag = true; A.bpm_drag_y = A.my; A.bpm_drag_v = A.engine.tempo(); SetCapture(h); }
-                return 0;
-            }
             if (id && (m == WM_LBUTTONDOWN || m == WM_LBUTTONDBLCLK)) bar_click(id);
             return 0;
         }
@@ -941,11 +862,6 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT m, WPARAM w, LPARAM l)
     }
     case WM_LBUTTONUP: case WM_RBUTTONUP: case WM_MBUTTONUP: {
         A.mx = GET_X_LPARAM(l); A.my = GET_Y_LPARAM(l);
-        if (A.bpm_drag) {
-            A.bpm_drag = false; ReleaseCapture();
-            ini_set(L"transport", L"tempo", std::to_wstring(A.engine.tempo()));
-            return 0;
-        }
         if (m == WM_LBUTTONUP) A.buttons &= ~ysfx_button_left;
         if (m == WM_RBUTTONUP) A.buttons &= ~ysfx_button_right;
         if (m == WM_MBUTTONUP) A.buttons &= ~ysfx_button_middle;
@@ -958,14 +874,7 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT m, WPARAM w, LPARAM l)
         POINT pt = {GET_X_LPARAM(l), GET_Y_LPARAM(l)};
         ScreenToClient(h, &pt);
         double d = GET_WHEEL_DELTA_WPARAM(w) / 120.0;
-        if (pt.y < A.bar_h) {
-            if (hit(pt.x, pt.y) == H_BPM && m == WM_MOUSEWHEEL) {
-                A.engine.set_tempo(A.engine.tempo() + d * ((GetKeyState(VK_SHIFT) < 0) ? 0.1 : 1.0));
-                ini_set(L"transport", L"tempo", std::to_wstring(A.engine.tempo()));
-                InvalidateRect(h, nullptr, FALSE);
-            }
-            return 0;
-        }
+        if (pt.y < A.bar_h) return 0;
         A.mx = pt.x; A.my = pt.y;
         if (m == WM_MOUSEWHEEL) palmos_mouse(d, 0); else palmos_mouse(0, d);
         palmos_frame();
@@ -1072,12 +981,6 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR cmdline, int show)
     if (!A.engine.load(narrow(jsfx), narrow(A.settings_dir + L"\\PalmosLibrary.txt"), err)) {
         MessageBoxW(nullptr, widen("Palmos did not start:\n" + err).c_str(), L"Palmos", MB_ICONERROR);
         return 1;
-    }
-    A.engine.set_tempo(_wtof(ini_get(L"transport", L"tempo", L"140").c_str()));
-    {
-        std::wstring mt = ini_get(L"transport", L"meter", L"4/4");
-        int n = 4, d = 4; swscanf(mt.c_str(), L"%d/%d", &n, &d);
-        A.engine.set_meter(n, d);
     }
 
     WNDCLASSEXW wc{sizeof wc};

@@ -6,7 +6,7 @@ A step sequencer and sampler for REAPER (JSFX), built for trap beats. It works l
 
 ![Palmos v0.8.0](media/palmos-v0.8.0-screen.png)
 
-Current version: **v0.8.0** · [apoplous.tech](https://apoplous.tech)
+Current version: **v0.8.1** · [apoplous.tech](https://apoplous.tech)
 
 ## Files
 
@@ -54,6 +54,7 @@ python3 t_v08_undo.py
 
 | Version | Added |
 |---|---|
+| v0.8.1 | In Palmos Standalone: tempo and meter are always Palmos' own (no PROJECT / OWN switches). No change in REAPER |
 | v0.8.0 | Undo / redo, factory patterns and pattern library, 20 built-in sounds, Palmos_Helper (replaces Palmos_MIDI_Export). Fix: the built-in 808s play C |
 | v0.7.0 | Song mode, FILL, grooves, key / scale lock, round robin, per-step decay / start |
 | v0.6.0 | EQ, drive, compressor, humanize, reverb, delay, RANDOM BEAT |

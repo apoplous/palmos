@@ -6,7 +6,7 @@ Step sequencer και sampler για το REAPER (JSFX), φτιαγμένο γι
 
 ![Palmos v0.8.0](media/palmos-v0.8.0-screen.png)
 
-Τρέχουσα έκδοση: **v0.8.0** · [apoplous.tech](https://apoplous.tech)
+Τρέχουσα έκδοση: **v0.8.1** · [apoplous.tech](https://apoplous.tech)
 
 ## Αρχεία
 
@@ -54,6 +54,7 @@ python3 t_v08_undo.py
 
 | Έκδοση | Τι προστέθηκε |
 |---|---|
+| v0.8.1 | Στο Palmos Standalone: τέμπο και μέτρο πάντα δικά του (χωρίς PROJECT / OWN). Καμία αλλαγή στο REAPER |
 | v0.8.0 | Undo / redo, έτοιμα patterns και βιβλιοθήκη, 20 ενσωματωμένοι ήχοι, Palmos_Helper (αντικαθιστά το Palmos_MIDI_Export), διόρθωση: τα ενσωματωμένα 808 είναι C |
 | v0.7.0 | Song mode, FILL, grooves, κλίμακα, round robin, decay / start ανά βήμα |
 | v0.6.0 | EQ, drive, compressor, humanize, reverb, delay, RANDOM BEAT |
