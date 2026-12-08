@@ -1,45 +1,45 @@
 # Palmos
 
-Step sequencer και sampler για το REAPER (JSFX), φτιαγμένο για trap beats. Δουλεύει σαν το channel rack του FL Studio, με rolls, τρίπλες, 808 με glide, εφέ ανά κανάλι, song mode και βιβλιοθήκη patterns.
+A step sequencer and sampler for REAPER (JSFX), built for trap beats. It works like the FL Studio channel rack and adds rolls, triplets, 808 glides, per-channel effects, song mode and a pattern library.
 
-*Step sequencer + sampler for REAPER (JSFX), built for trap beats.*
+🇬🇷 [Ελληνικά](README.el.md)
 
 ![Palmos v0.8.0](media/palmos-v0.8.0-screen.png)
 
-Τρέχουσα έκδοση: **v0.8.0** · [apoplous.tech](https://apoplous.tech)
+Current version: **v0.8.0** · [apoplous.tech](https://apoplous.tech)
 
-## Αρχεία
+## Files
 
-| Αρχείο | Τι είναι |
+| File | What it is |
 |---|---|
-| `Palmos.jsfx` | Το plugin |
-| `Palmos_Helper.lua` | Script για το REAPER: εξαγωγή σε MIDI στο timeline και βιβλιοθήκη patterns στον δίσκο, κοινή για όλα τα projects |
-| `test/` | Interpreter EEL2 σε Python και οι δοκιμές κάθε έκδοσης |
-| `test/fixtures/` | Παλιές εκδόσεις, για τις δοκιμές συμβατότητας των projects |
-| `media/` | Screenshots και δείγματα ήχου |
+| `Palmos.jsfx` | The plugin |
+| `Palmos_Helper.lua` | REAPER script: MIDI export to the timeline, and a pattern library on disk shared by all projects |
+| `test/` | An EEL2 interpreter in Python and the tests for every version |
+| `test/fixtures/` | Older versions, used to test that old projects still load |
+| `media/` | Screenshots and audio examples |
 
-## Εγκατάσταση
+## Installation
 
-1. Στο REAPER: **Options > Show REAPER resource path in explorer/finder**.
-2. Αντέγραψε το `Palmos.jsfx` στον φάκελο **Effects**.
-3. Πρόσθεσε σε ένα track το FX **JS: Palmos Step Sequencer** (F5 στη λίστα αν δεν φαίνεται).
-4. Προαιρετικά, για εξαγωγή σε MIDI και κοινή βιβλιοθήκη patterns: αντέγραψε το `Palmos_Helper.lua` στον φάκελο **Scripts**, φόρτωσέ το από **Actions > New action > Load ReaScript** και τρέξ' το μία φορά σε κάθε session.
+1. In REAPER: **Options > Show REAPER resource path in explorer/finder**.
+2. Copy `Palmos.jsfx` into the **Effects** folder.
+3. Add the FX **JS: Palmos Step Sequencer** to a track (press F5 in the FX list if it does not show).
+4. Optional, for MIDI export and a shared pattern library: copy `Palmos_Helper.lua` into the **Scripts** folder, load it with **Actions > New action > Load ReaScript**, and run it once per session.
 
-Στις εκδόσεις που μοιράζονται, τα αρχεία έχουν την έκδοση στο όνομα (π.χ. `Palmos_v0.8.0.jsfx`). Στο repository το όνομα μένει σταθερό και οι εκδόσεις είναι git tags.
+Released files carry the version in their name (e.g. `Palmos_v0.8.0.jsfx`). In this repository the file names stay the same and each version is its own commit.
 
-## Τι κάνει
+## Features
 
-- Βήματα με roll οποιασδήποτε πυκνότητας, span, τρίπλες και κάθε tuplet. Ένταση, τόνος, φίλτρο και pan για κάθε χτύπημα.
-- Κανάλια sampler (δικά σου αρχεία ή 20 ενσωματωμένοι ήχοι) και κανάλια MIDI out για εξωτερικά όργανα.
-- 808 με slide και glide, κλίμακα (KEY / SCALE / SNAP), round robin, decay και start ανά βήμα.
-- Ανά κανάλι: EQ 6 μπαντών, drive, compressor με sidechain, humanize. Κοινό plate reverb και delay.
+- Steps with rolls of any density, spans, triplets and any tuplet. Velocity, pitch, filter and pan for every hit.
+- Sampler channels (your own files or 20 built-in synthesized sounds) and MIDI out channels for external instruments.
+- 808 slides and glides, key / scale lock, round robin, per-step decay and start.
+- Per channel: 6-band EQ, drive, compressor with sidechain, humanize. Shared plate reverb and delay.
 - Patterns A–H, song mode, fills, grooves, polymeter.
-- RANDOM BEAT, έτοιμα patterns και δική σου βιβλιοθήκη patterns.
-- Undo / redo, εξαγωγή σε MIDI στο timeline, οδηγός και tooltips μέσα στο plugin.
+- RANDOM BEAT, factory patterns and your own pattern library.
+- Undo / redo, MIDI export to the timeline, built-in help and tooltips.
 
-## Δοκιμές
+## Tests
 
-Οι δοκιμές τρέχουν το plugin σε έναν interpreter EEL2 γραμμένο σε Python (`test/eel.py`), χωρίς REAPER. Χρειάζονται Python 3 με `numpy`, `Pillow` και `lupa` (για το script Lua).
+The tests run the plugin in an EEL2 interpreter written in Python (`test/eel.py`), without REAPER. They need Python 3 with `numpy`, `Pillow` and `lupa` (for the Lua script).
 
 ```
 cd test
@@ -47,15 +47,15 @@ python3 static_check.py ../Palmos.jsfx
 python3 t_v08_undo.py
 ```
 
-Το `static_check.py` ψάχνει λάθη που το REAPER δεν συγχωρεί: ονόματα που διαφέρουν μόνο σε κεφαλαία, συναρτήσεις πριν οριστούν, `<<` / `>>` κ.ά. Κάθε `t_*.py` τυπώνει `PASS` / `FAIL` ανά έλεγχο και στο τέλος `FAILS: none` αν όλα πέρασαν.
+`static_check.py` looks for mistakes REAPER does not forgive: names that differ only in case, functions used before they are defined, `<<` / `>>`, and so on. Each `t_*.py` prints `PASS` / `FAIL` per check and ends with `FAILS: none` when everything passed.
 
-## Εκδόσεις
+## Versions
 
-| Έκδοση | Τι προστέθηκε |
+| Version | Added |
 |---|---|
-| v0.8.0 | Undo / redo, έτοιμα patterns και βιβλιοθήκη, 20 ενσωματωμένοι ήχοι, Palmos_Helper (αντικαθιστά το Palmos_MIDI_Export), διόρθωση: τα ενσωματωμένα 808 είναι C |
-| v0.7.0 | Song mode, FILL, grooves, κλίμακα, round robin, decay / start ανά βήμα |
+| v0.8.0 | Undo / redo, factory patterns and pattern library, 20 built-in sounds, Palmos_Helper (replaces Palmos_MIDI_Export). Fix: the built-in 808s play C |
+| v0.7.0 | Song mode, FILL, grooves, key / scale lock, round robin, per-step decay / start |
 | v0.6.0 | EQ, drive, compressor, humanize, reverb, delay, RANDOM BEAT |
-| v0.5.0 | Οδηγός χρήσης, TIPS, εξαγωγή σε MIDI |
+| v0.5.0 | User guide, TIPS, MIDI export |
 
-© apoplous.tech. Ιδιωτικό repository, όλα τα δικαιώματα διατηρούνται.
+© apoplous.tech. Private repository, all rights reserved.
