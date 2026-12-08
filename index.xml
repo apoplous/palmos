@@ -15,8 +15,12 @@ Add it to a track as an instrument (FX browser: "Palmos Step Sequencer"). The op
 Free software, GPL-3.0-or-later.\par
 }]]></description>
         <link rel="website" href="https://github.com/apoplous/palmos">GitHub</link>
-        <link rel="screenshot" href="https://raw.githubusercontent.com/apoplous/palmos/main/media/palmos-v0.8.0-screen.png">Screenshot</link>
+        <link rel="screenshot" href="https://raw.githubusercontent.com/apoplous/palmos/main/media/palmos-v0.9.0-screen.png">Screenshot</link>
       </metadata>
+      <version name="0.9.0" author="apoplous" time="2026-12-08T19:00:00Z">
+        <changelog><![CDATA[Fine pitch in cents (Shift / Ctrl + drag on pitch bars, step PITCH boxes and the PITCH knob, or type e.g. 0.35). Metronome (MET). KEYS: NOTES mode, play and record 808 lines from a MIDI keyboard. Waveform with START / ATTACK / DECAY in the SOUND tab. Larger user guide that scrolls, text that stays readable in small windows. MIDI OUT VELOCITY up to 200%, also in MIDI export.]]></changelog>
+        <source hash="122028936a4298371b2dff3402f838df3c5f9f730253f1c49a786f1becc819655385">https://raw.githubusercontent.com/apoplous/palmos/0e6ecc635e174153c64127f63af3f1bc46eb561f/Palmos.jsfx</source>
+      </version>
       <version name="0.8.1" author="apoplous" time="2026-12-08T08:28:00Z">
         <changelog><![CDATA[Undo / redo, factory patterns and pattern library, 20 built-in sounds, Palmos Helper (MIDI export and library). Fix: the built-in 808s play C.]]></changelog>
         <source hash="122027704619be94922561ffc11fdc95b43e71b032526f95d864c7c0a30321cdf3b6">https://raw.githubusercontent.com/apoplous/palmos/c61fdd130432fa3bf5670a5170220a53c5973e57/Palmos.jsfx</source>

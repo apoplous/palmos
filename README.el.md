@@ -23,7 +23,7 @@ Step sequencer και sampler για το REAPER (JSFX), φτιαγμένο γι
 
 ## Εγκατάσταση
 
-**Άμεση λήψη (v0.8.1):** [Palmos_v0.8.1.jsfx](https://github.com/apoplous/palmos/releases/download/palmos-0.8.1-standalone-0.1.1/Palmos_v0.8.1.jsfx) · [Palmos_Helper_v0.4.0.lua](https://github.com/apoplous/palmos/releases/download/palmos-0.8.1-standalone-0.1.1/Palmos_Helper_v0.4.0.lua) (προαιρετικό) · [Palmos_Standalone_v0.1.1.exe](https://github.com/apoplous/palmos/releases/download/palmos-0.8.1-standalone-0.1.1/Palmos_Standalone_v0.1.1.exe) (Windows, χωρίς REAPER) · παλιότερες εκδόσεις: [Releases](../../releases)
+**Άμεση λήψη (v0.9.0):** [Palmos_v0.9.0.jsfx](https://github.com/apoplous/palmos/releases/download/palmos-0.9.0-standalone-0.1.2/Palmos_v0.9.0.jsfx) · [Palmos_Helper_v0.4.0.lua](https://github.com/apoplous/palmos/releases/download/palmos-0.9.0-standalone-0.1.2/Palmos_Helper_v0.4.0.lua) (προαιρετικό) · [Palmos_Standalone_v0.1.2.exe](https://github.com/apoplous/palmos/releases/download/palmos-0.9.0-standalone-0.1.2/Palmos_Standalone_v0.1.2.exe) (Windows, χωρίς REAPER) · παλιότερες εκδόσεις: [Releases](../../releases)
 
 ### Με το ReaPack (προτείνεται: εγκατάσταση και ενημερώσεις με ένα κλικ)
 
@@ -85,7 +85,7 @@ python3 t_v08_undo.py
 
 Το Palmos είναι ελεύθερο λογισμικό με άδεια GNU GPL v3 ή νεότερη: μπορείς να το χρησιμοποιείς, να το αλλάζεις και να το μοιράζεσαι, αρκεί ό,τι μοιράζεσαι να μένει κι αυτό ανοιχτό. Δεν συνοδεύεται από καμία εγγύηση. Δες το [LICENSE](LICENSE) και, για τις βιβλιοθήκες του standalone, το [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-Λήψη: από τα [Releases](../../releases). Το `Palmos_Standalone_v….exe` δεν είναι ακόμα ψηφιακά υπογεγραμμένο. Αν τα Windows πουν «Τα Windows προστάτευσαν τον υπολογιστή σας», πάτα **Περισσότερες πληροφορίες** και μετά **Εκτέλεση οπωσδήποτε**. Αν το μπλοκάρει ο **Έξυπνος έλεγχος εφαρμογών** των Windows 11, δεν υπάρχει εξαίρεση: χρησιμοποίησε το Palmos στο REAPER μέχρι να βγει υπογεγραμμένη έκδοση. Για να ελέγξεις ότι το αρχείο είναι αυτό που έφτιαξε το repository, σύγκρινε το `Get-FileHash .\Palmos_Standalone_v0.1.1.exe` (PowerShell) με την τιμή `sha256:` δίπλα στο αρχείο στα Releases.
+Λήψη: από τα [Releases](../../releases). Το `Palmos_Standalone_v….exe` δεν είναι ακόμα ψηφιακά υπογεγραμμένο. Αν τα Windows πουν «Τα Windows προστάτευσαν τον υπολογιστή σας», πάτα **Περισσότερες πληροφορίες** και μετά **Εκτέλεση οπωσδήποτε**. Αν το μπλοκάρει ο **Έξυπνος έλεγχος εφαρμογών** των Windows 11, δεν υπάρχει εξαίρεση: χρησιμοποίησε το Palmos στο REAPER μέχρι να βγει υπογεγραμμένη έκδοση. Για να ελέγξεις ότι το αρχείο είναι αυτό που έφτιαξε το repository, σύγκρινε το `Get-FileHash .\Palmos_Standalone_v0.1.2.exe` (PowerShell) με την τιμή `sha256:` δίπλα στο αρχείο στα Releases.
 
 Η πολιτική ψηφιακής υπογραφής και το απόρρητο: [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md).
 
