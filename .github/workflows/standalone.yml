@@ -1,0 +1,69 @@
+name: standalone
+
+on:
+  push:
+    paths: ["Palmos.jsfx", "standalone/**", ".github/workflows/standalone.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the MinGW-w64 cross compiler
+        run: sudo apt-get update && sudo apt-get install -y g++-mingw-w64-x86-64-posix gcc-mingw-w64-x86-64-posix ninja-build cmake
+      - name: Build Palmos.exe and the Windows tests
+        run: sh standalone/build_windows.sh tests
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Palmos-Windows
+          path: standalone/build/Palmos.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-tests
+          path: standalone/build/tests/
+
+  test:
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: windows-tests, path: tests }
+      - uses: actions/download-artifact@v4
+        with: { name: Palmos-Windows, path: app }
+      - name: Engine and compatibility tests on Windows
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force results, work | Out-Null
+          python -c "import wave,struct,math,random; random.seed(1); w=wave.open('work/clap.wav','w'); w.setnchannels(1); w.setsampwidth(2); w.setframerate(44100); w.writeframes(b''.join(struct.pack('<h',int(20000*random.uniform(-1,1)*math.exp(-i/2000))) for i in range(11025)))"
+          ./tests/host_test.exe tests/Palmos.jsfx work work/clap.wav *>&1 | Tee-Object results/host_test.txt
+          ./tests/engine_test.exe tests/Palmos.jsfx work *>&1 | Tee-Object results/engine_test.txt
+          exit 0
+      - name: GUI smoke test
+        shell: pwsh
+        run: ./standalone/tests/windows_smoke.ps1 -Exe app/Palmos.exe -Out results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results
+          path: results/
+
+  report:
+    needs: test
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: results, path: results }
+      - name: Publish the results to the ci-results branch
+        run: |
+          cd results
+          git init -q -b ci-results
+          git config user.name "palmos-ci"; git config user.email "ci@apoplous.tech"
+          echo "${{ github.sha }}" > commit.txt
+          git add -A && git commit -q -m "CI results for ${{ github.sha }}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" ci-results

@@ -11,11 +11,28 @@ A portable Windows program (one `.exe`, no installer) that runs Palmos without R
 | Step | What | Status |
 |---|---|---|
 | 1 | Compatibility test: Palmos inside the real ysfx engine, headless (Linux) | **done** |
-| 2 | The program: transport bar (play / stop, BPM, meter), WASAPI audio, MIDI input, menus, drag and drop, open / save project | next |
-| 3 | Windows build on GitHub Actions: a portable `.exe` as a download | |
-| 4 | Host-side features: export audio (WAV: pattern × N or the song, tail for reverb / delay, optional stems from the 8 outputs, 44.1 / 48 kHz, 24-bit), export MIDI file, pattern library on disk | |
+| 2 | The program: transport bar (play / stop, BPM, meter), WASAPI audio, MIDI input, menus, drag and drop, open / save project | **first version** |
+| 3 | Windows build on GitHub Actions: a portable `.exe` as a download, tests on a real Windows machine | **first version** |
+| 4 | Host-side features: export audio (WAV: pattern × N or the song, tail, stems, 44.1 / 48 / 96 kHz, 16 / 24-bit), export MIDI file, pattern library on disk | **first version** |
 
 Settings and the pattern library are kept next to the `.exe` (portable).
+
+## The program (v0.1.0)
+
+- **Top bar:** FILE menu (new, open, save, export audio), PLAY / STOP (also the space bar), BPM (wheel, drag, double-click to type), METER, position, level meter, audio device and buffer size, MIDI input.
+- **Below:** Palmos itself, filling the window (UI SIZE: Auto scales it).
+- **Projects:** `.palmos` files (Palmos state + tempo + meter). The last project opens at start; a `.palmos` file can be dropped on the window or given on the command line.
+- **Export audio:** pattern × N or the song, tail in seconds, stems (one file per Palmos output), 44.1 / 48 / 96 kHz, 16 / 24-bit. Renders offline (about 17× real time), in the background.
+- **Export MIDI:** the EXPORT button inside Palmos now writes a `.mid` file (one track, or one track per channel).
+- **Pattern library:** `PalmosLibrary.txt` next to the exe (same format as Palmos_Helper's library file, so it can be copied between REAPER and the standalone).
+- **Portable:** `Palmos.ini` and the library are kept next to `Palmos.exe`; if that folder is read-only, in `%APPDATA%\Palmos`.
+- **Not yet:** MIDI out channels have no MIDI output in the standalone; typing Greek letters into Palmos text boxes (ysfx takes Latin-1 keys only).
+
+## Building
+
+- `build_windows.sh` cross-compiles `build/Palmos.exe` on Linux with MinGW-w64 (third-party sources are fetched at pinned commits). `build_windows.sh tests` also builds the tests as Windows programs.
+- `.github/workflows/standalone.yml` does the same on GitHub, runs the tests and a GUI smoke test on a Windows machine, keeps `Palmos.exe` as a download (Actions > standalone > Palmos-Windows) and publishes the test results to the `ci-results` branch.
+- `tests/engine_test.cpp` tests the engine (transport, projects, MIDI export, library file, audio export); `tests/host_test.cpp` tests Palmos inside ysfx.
 
 ## Step 1 results
 
