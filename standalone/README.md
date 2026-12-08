@@ -47,6 +47,10 @@ Settings and the pattern library are kept next to the `.exe` (portable).
 - State saves and loads into a fresh instance (this is the project file of the standalone).
 - gmem works both ways, so the host can take the place of Palmos_Helper (MIDI export, pattern library on disk).
 
+### Patch to ysfx
+
+ysfx does not save strings in a plugin's state (`file_string` in `@serialize` is a TODO there), so channel names and sample paths were lost in projects. `patches/ysfx-serializer-strings.patch` implements it (length + bytes); the build scripts apply it.
+
 ### Things the host must handle
 
 - **Ctrl + letter keys:** ysfx turns Ctrl+Z into code 282, while Palmos (like REAPER) expects 26. The host sends the control codes itself (Ctrl+C = 3, Ctrl+V = 22, Ctrl+Y = 25, Ctrl+Z = 26).

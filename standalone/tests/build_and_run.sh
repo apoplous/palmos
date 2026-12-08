@@ -12,6 +12,10 @@ if [ ! -d "$WORK/ysfx" ]; then
   git -C "$WORK/ysfx" checkout -q $YSFX_COMMIT
   git -C "$WORK/ysfx" submodule update --init --depth 1 thirdparty/dr_libs
 fi
+# our patches to ysfx (strings in the saved state, see patches/)
+for pt in "$HERE/.."/patches/*.patch; do
+  git -C "$WORK/ysfx" apply --check "$pt" 2>/dev/null && git -C "$WORK/ysfx" apply "$pt"
+done
 cmake -S "$WORK/ysfx" -B "$WORK/ysfx/build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DYSFX_PLUGIN=OFF -DYSFX_TESTS=OFF
 cmake --build "$WORK/ysfx/build"
 g++ -O2 -std=c++17 "$HERE/host_test.cpp" -I"$WORK/ysfx/include" "$WORK/ysfx/build/libysfx.a" \

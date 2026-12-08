@@ -19,6 +19,10 @@ if [ ! -d "$WORK/ysfx" ]; then
   git -C "$WORK/ysfx" checkout -q $YSFX_COMMIT
   git -C "$WORK/ysfx" submodule update --init --depth 1 thirdparty/dr_libs
 fi
+# our patches to ysfx (strings in the saved state, see patches/)
+for pt in "$HERE"/patches/*.patch; do
+  git -C "$WORK/ysfx" apply --check "$pt" 2>/dev/null && git -C "$WORK/ysfx" apply "$pt"
+done
 if [ ! -d "$WORK/miniaudio" ]; then
   git clone https://github.com/mackron/miniaudio "$WORK/miniaudio"
   git -C "$WORK/miniaudio" checkout -q $MINIAUDIO_COMMIT

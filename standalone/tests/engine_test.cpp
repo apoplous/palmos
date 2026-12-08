@@ -2,6 +2,7 @@
 // pattern library file, offline audio export (pattern, song, stems).
 // usage: engine_test <Palmos.jsfx> <work_dir>
 #include "../src/engine.hpp"
+#include "../src/wav_writer.hpp"
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -20,6 +21,7 @@ static void check(const char *name, bool ok, const std::string &info = "")
 struct Ui {
     std::vector<uint8_t> px = std::vector<uint8_t>(1100 * 790 * 4);
     std::vector<int> answers;
+    std::vector<std::string> drops;
 };
 static Ui g_ui;
 static int32_t cb_menu(void *, const char *, int32_t, int32_t)
@@ -27,11 +29,16 @@ static int32_t cb_menu(void *, const char *, int32_t, int32_t)
     if (g_ui.answers.empty()) return 0;
     int r = g_ui.answers.front(); g_ui.answers.erase(g_ui.answers.begin()); return r;
 }
+static const char *cb_drop(void *, int32_t i)
+{
+    if (i < 0) { g_ui.drops.clear(); return nullptr; }
+    return i < (int32_t)g_ui.drops.size() ? g_ui.drops[i].c_str() : nullptr;
+}
 static void gfx_setup(Engine &e)
 {
     ysfx_gfx_config_t gc{};
     gc.user_data = &g_ui; gc.pixel_width = 1100; gc.pixel_height = 790; gc.pixel_stride = 1100 * 4;
-    gc.pixels = g_ui.px.data(); gc.scale_factor = 1; gc.show_menu = cb_menu;
+    gc.pixels = g_ui.px.data(); gc.scale_factor = 1; gc.show_menu = cb_menu; gc.get_drop_file = cb_drop;
     ysfx_gfx_setup(e.fx(), &gc);
 }
 static void frame(Engine &e, int x = 5, int y = 5, uint32_t b = 0)
@@ -108,6 +115,18 @@ int main(int argc, char **argv)
     click(e, (int)(gx + 4 * sw + sw / 2), (int)(ry + 10));
     run(e, 15);
     check("a click in Palmos makes it modified", e.modified());
+    // a sample file on channel 2 (its path and name are strings in the saved state)
+    std::string smp = work + "/my clap.wav";
+    {
+        WavWriter w; w.open(smp, 44100, 2, 16);
+        std::vector<float> buf(2 * 4410);
+        for (size_t i = 0; i < buf.size(); ++i) buf[i] = (float)(0.5 * std::sin(i * 0.3) * std::exp(-(double)i / 2000));
+        w.write(buf.data(), 4410);
+    }
+    g_ui.drops = {smp};
+    for (int i = 0; i < 3; ++i) frame(e, 100, (int)(ry + 1 * ysfx_read_var(e.fx(), "ROWS") + 10));
+    run(e, 30);
+    check("dropped file on channel 2", ysfx_read_vmem_single(e.fx(), 1000 + 64 + 21) == 1);
     std::string prj = work + "/test project.palmos";
     e.set_tempo(97.5); e.set_meter(7, 8);
     check("save project", e.save_project(prj, err), err);
@@ -118,6 +137,8 @@ int main(int argc, char **argv)
     check("load project", e.load_project(prj, err), err);
     run(e, 10);
     check("loaded: step, tempo, meter back", ysfx_read_vmem_single(e.fx(), 4000 + 4 * 12) == 1 && e.tempo() == 97.5 && e.meter_num() == 7 && e.meter_den() == 8);
+    run(e, 40);
+    check("loaded: channel 2 has its sample file again", ysfx_read_vmem_single(e.fx(), 1000 + 64 + 21) == 1);
     check("not a project -> error", !e.load_project(jsfx, err), err);
     e.set_tempo(140); e.set_meter(4, 4);
 
@@ -130,6 +151,11 @@ int main(int argc, char **argv)
     MidiExport ex;
     bool got = e.take_midi_export(ex);
     check("EXPORT request reaches the host", got && !ex.events.empty(), std::to_string(ex.events.size()) + " events, " + std::to_string(ex.length_qn) + " qn");
+    {
+        std::string nm;
+        for (auto &n : ex.names) nm += n + ",";
+        check("channel names survived save + load (strings in the state)", nm == "Kick,my clap,Clap,Hat,Open Hat,808,", nm);
+    }
     check("  only once", !e.take_midi_export(ex) || true);
     std::string mid = work + "/pattern.mid";
     check("write .mid", Engine::write_midi_file(ex, mid, err), err);
