@@ -4,7 +4,7 @@ Step sequencer και sampler για το REAPER (JSFX), φτιαγμένο γι
 
 🇬🇧 [English](README.md)
 
-![Palmos v0.8.0](media/palmos-v0.8.0-screen.png)
+![Palmos v0.9.0](media/palmos-v0.9.0-screen.png)
 
 Τρέχουσα έκδοση: **v0.9.0** · [apoplous.tech](https://apoplous.tech)
 
@@ -54,7 +54,8 @@ Step sequencer και sampler για το REAPER (JSFX), φτιαγμένο γι
 - Ανά κανάλι: EQ 6 μπαντών, drive, compressor με sidechain, humanize. Κοινό plate reverb και delay.
 - Patterns A–H, song mode, fills, grooves, polymeter.
 - RANDOM BEAT, έτοιμα patterns και δική σου βιβλιοθήκη patterns.
-- Τόνος σε cents, μετρονόμος, ηχογράφηση από MIDI keyboard (προσθέτει σε κάθε λούπα).
+- Τόνος σε cents, μετρονόμος, ηχογράφηση από MIDI keyboard: ένα πλήκτρο ανά κανάλι ή νότες στο επιλεγμένο κανάλι (808), προσθέτει σε κάθε λούπα.
+- Κυματομορφή κάθε sample με START (κλικ για να το ορίσεις), ATTACK και DECAY.
 - Undo / redo, εξαγωγή σε MIDI στο timeline, οδηγός και tooltips μέσα στο plugin.
 
 ## Δοκιμές
@@ -73,7 +74,7 @@ python3 t_v08_undo.py
 
 | Έκδοση | Τι προστέθηκε |
 |---|---|
-| v0.9.0 | Τόνος σε cents (Shift / Ctrl + σύρσιμο σε μπάρες pitch, κουτιά PITCH και knob PITCH, ή πληκτρολόγηση π.χ. 0.35), μετρονόμος (MET), μεγαλύτερος οδηγός με κύλιση, VELOCITY στα MIDI OUT έως 200% και στην εξαγωγή MIDI |
+| v0.9.0 | Τόνος σε cents (Shift / Ctrl + σύρσιμο σε μπάρες pitch, κουτιά PITCH και knob PITCH, ή πληκτρολόγηση π.χ. 0.35), μετρονόμος (MET), KEYS: λειτουργία NOTES (παίζεις και γράφεις 808 από MIDI keyboard), κυματομορφή με START / DECAY στην καρτέλα SOUND, μεγαλύτερος οδηγός με κύλιση, γράμματα που διαβάζονται και σε μικρό παράθυρο, VELOCITY στα MIDI OUT έως 200% και στην εξαγωγή MIDI |
 | v0.8.1 | Στο Palmos Standalone: τέμπο και μέτρο πάντα δικά του (χωρίς PROJECT / OWN). Καμία αλλαγή στο REAPER |
 | v0.8.0 | Undo / redo, έτοιμα patterns και βιβλιοθήκη, 20 ενσωματωμένοι ήχοι, Palmos_Helper (αντικαθιστά το Palmos_MIDI_Export), διόρθωση: τα ενσωματωμένα 808 είναι C |
 | v0.7.0 | Song mode, FILL, grooves, κλίμακα, round robin, decay / start ανά βήμα |

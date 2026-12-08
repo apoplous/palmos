@@ -907,9 +907,12 @@ class Runtime:
             path = '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf' if bold else '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'
             self.fonts[idx] = ImageFont.truetype(path, max(6, int(sz * 0.92)))
         self.curfont = self.fonts.get(idx)
+        self.curfont_idx = idx
         if self.curfont:
             self.g['gfx_texth'] = float(self.curfont.size)
         return 1.0
+    def b_gfx_getfont(self, s=None):
+        return float(getattr(self, 'curfont_idx', 0))
     def measure(self, s):
         f = self.curfont or ImageFont.load_default()
         b = f.getbbox(s or ' ')

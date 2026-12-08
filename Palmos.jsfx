@@ -144,6 +144,8 @@ UNDS = 68000000; UNDR0 = 72000000; UNDR1 = 99800000;
 NLIB = 24; LIBSZ = 30000; LIBH = 35; LIBB = 50000000; GLIB = 300000; LMAP = 762600; lib_last = 0;   // (LMAP was 762520, inside UDCE)
 // metronome clicks of the current block: (offset, accent) pairs
 METQ = 762700;
+// waveform of the selected sampler channel (peak per pixel column)
+WAVC = 763000; WAVMAX = 700;
 memset(UMASK, 0, 48); UMASK[G_SELCH] = 1; UMASK[G_SELST] = 1; UMASK[G_INIT] = 1; UMASK[G_BARS] = 1; UMASK[G_ZOOM] = 1; UMASK[G_UISZ] = 1;
 UMASK[G_GRAPH] = 1; UMASK[G_GLANE] = 1; UMASK[G_PAT] = 1; UMASK[G_MIN] = 1; UMASK[G_REC] = 1; UMASK[G_TIPSOFF] = 1; UMASK[G_CHTAB] = 1; UMASK[G_SONGV] = 1; UMASK[G_MET] = 1;
 // an empty step, to clear steps without the shared step functions
@@ -1634,9 +1636,15 @@ function sched_ch(c, ql, len, off0) local(p, nst, pa, pb, it) (
 );
 
 // ---------------------------------------------------------------- live MIDI input (pads / keyboard)
-function live_hit(c, off, vel) local(p, nst, pos, lq, t, s, own, st, ce, sp) (
+// mel = 1 (KEYS: NOTES): the key sets the pitch, the hit is written with it
+function live_play(c, off, vel, pit, mel) local(p, nst, pos, lq, t, s, own, st, ce, sp, n, k) (
   p = chp(c);
-  p[P_MODE] == 1 ? ( midi_note(c, off, vel, 0, 0, floor(0.2*srate), 0, 0); ) : ( qpush(off, c, vel, 0, 0, 0, 0, 0, 0, 0, -1, -1); );
+  mel ? (
+    // MIDI out: the note itself goes out while the key is held (note-off comes from the key)
+    p[P_MODE] == 1 ? ( 0; ) : ( k = snap_pit(c, pit); qpush(off, c, vel, k, 0, k, 0, 0, 0, 0, -1, -1); );
+  ) : (
+    p[P_MODE] == 1 ? ( midi_note(c, off, vel, 0, 0, floor(0.2*srate), 0, 0); ) : ( qpush(off, c, vel, 0, 0, 0, 0, 0, 0, 0, -1, -1); );
+  );
   GLB[G_REC] ? (
     nst = ch_steps(c);
     playing ? (
@@ -1652,6 +1660,12 @@ function live_hit(c, off, vel) local(p, nst, pos, lq, t, s, own, st, ce, sp) (
     own >= 0 ? (
       st = stp(c, own); ce = cel(c, own, 0);
       st[F_ON] = 1; ce[C_VEL] = clamp(vel, 0.02, 1);
+      mel ? (
+        // every hit of the step gets the played note
+        n = clamp(floor(st[F_N]), 1, MAXSUB); k = 0;
+        loop(n, ce = cel(c, own, k); ce[C_PIT] = clamp(pit, -48, 48); k += 1; );
+        set_shape(st, 1, 0);
+      );
       !playing ? (
         sp = max(1, min(floor(st[F_SPAN]), nst - own));
         GLB[G_SELCH] = c; GLB[G_SELST] = (own + sp < nst ? own + sp : 0);
@@ -1660,6 +1674,8 @@ function live_hit(c, off, vel) local(p, nst, pos, lq, t, s, own, st, ce, sp) (
     );
   );
 );
+
+function live_hit(c, off, vel) ( live_play(c, off, vel, 0, 0); );
 
 // ---------------------------------------------------------------- channel operations
 function set_builtin(c, id) local(p, rt, auto) (
@@ -2412,12 +2428,32 @@ playing ? (
 );
 was_playing = playing;
 
-GLB[G_MIN] ? (
+GLB[G_MIN] == 1 ? (
+  // KEYS: one key per channel, from the base note up
   while (midirecv(mofs, mm1, mm2, mm3)) (
     mst = (mm1 & $xF0);
     mnote = mm2 - GLB[G_INBASE];
     ((mst == $x90 || mst == $x80) && mnote >= 0 && mnote < GLB[G_NCH]) ? (
       (mst == $x90 && mm3 > 0) ? ( live_hit(mnote, mofs, mm3/127); );
+    ) : ( midi_push(mofs, 1, mm1, mm2, mm3); );
+  );
+);
+GLB[G_MIN] == 2 ? (
+  // NOTES: the keyboard plays the selected channel chromatically (sampler: the sample's root note = its own pitch;
+  // MIDI out: the note you play is the note that goes out, on the channel's MIDI channel)
+  while (midirecv(mofs, mm1, mm2, mm3)) (
+    mst = (mm1 & $xF0);
+    mc = GLB[G_SELCH];
+    ((mst == $x90 || mst == $x80) && mc >= 0 && mc < GLB[G_NCH]) ? (
+      p = chp(mc);
+      mpit = (p[P_MODE] == 1 ? mm2 - p[P_MNOTE] - p[P_PITCH] : mm2 - 60 - p[P_ROOT]);
+      p[P_MODE] == 1 ? (
+        mch = clamp(floor(p[P_MCH]), 1, 16) - 1;
+        (mst == $x90 && mm3 > 0) ? (
+          midi_push(mofs, 2, ($x90 | mch), mm2, clamp(floor(mm3*min(2, p[P_VOL]/0.8) + 0.5), 1, 127));
+        ) : ( midi_push(mofs, 0, ($x80 | mch), mm2, 0); );
+      );
+      (mst == $x90 && mm3 > 0) ? ( live_play(mc, mofs, mm3/127, mpit, 1); );
     ) : ( midi_push(mofs, 1, mm1, mm2, mm3); );
   );
 );
@@ -2772,12 +2808,20 @@ RET = max(1, gfx_ext_retina);
 fitsc = min(gfx_w/(1100*RET), gfx_h/(790*RET));
 wantsc = (GLB[G_UISZ] == 1 ? 1.25 : (GLB[G_UISZ] == 2 ? 1.5 : (GLB[G_UISZ] == 0 ? 1 : fitsc)));
 UIS = RET*clamp(min(wantsc, fitsc), 0.6, 2.5);
-gfx_setfont(1, "Arial", 14*UIS);
-gfx_setfont(2, "Arial", 12*UIS);
-gfx_setfont(3, "Arial", 18*UIS, 'b');
-gfx_setfont(4, "Arial", 11*UIS);
-gfx_setfont(5, "Arial", 13*UIS, 'b');
-gfx_setfont(6, "Arial", 10*UIS, 'b');
+// text shrinks less than the layout in a small window (at 70% the letters are still about 85%)
+// (a text that does not fit its box is drawn a little smaller: fonts 11-16)
+FUS = (UIS < RET ? UIS + (RET - UIS)*0.3 : UIS);
+gfx_setfont(1, "Arial", 14*FUS);
+gfx_setfont(2, "Arial", 12*FUS);
+gfx_setfont(3, "Arial", 18*FUS, 'b');
+gfx_setfont(4, "Arial", 11*FUS);
+gfx_setfont(5, "Arial", 13*FUS, 'b');
+gfx_setfont(6, "Arial", 10*FUS, 'b');
+FBS = min(UIS, FUS*0.88);
+// gfx_getfont() counts fonts from 0 in some hosts and from 1 in others: measure the offset once
+gfx_setfont(4); FGO = 4 - gfx_getfont(#gff);
+gfx_setfont(11, "Arial", 14*FBS); gfx_setfont(12, "Arial", 12*FBS); gfx_setfont(13, "Arial", 18*FBS, 'b');
+gfx_setfont(14, "Arial", 11*FBS); gfx_setfont(15, "Arial", 13*FBS, 'b'); gfx_setfont(16, "Arial", 10*FBS, 'b');
 // the user guide never gets smaller than 100% (it scrolls instead), so it stays readable in a small window
 HUS = max(UIS, RET);
 gfx_setfont(7, "Arial", 15*HUS);
@@ -2805,9 +2849,18 @@ function rr(x, y, w, h) (
     gfx_rect(x, y + 2, w, h - 4);
   ) : ( gfx_rect(x, y, max(1, w), max(1, h)); );
 );
-function txtl(x, y, w, h, s) ( gfx_x = x; gfx_y = y; gfx_drawstr(s, 4, x + w, y + h); );
-function txtc(x, y, w, h, s) ( gfx_x = x; gfx_y = y; gfx_drawstr(s, 5, x + w, y + h); );
-function txtr(x, y, w, h, s) ( gfx_x = x; gfx_y = y; gfx_drawstr(s, 6, x + w, y + h); );
+// small window: a text wider than its box is drawn with the smaller font of the same kind
+function fit_on(s, w) local(tw, th) (
+  fit_f = gfx_getfont(#gff) + FGO;
+  (fit_f >= 1 && fit_f <= 6) ? (
+    gfx_measurestr(s, tw, th);
+    tw > w ? ( gfx_setfont(fit_f + 10); ) : ( fit_f = 0; );
+  ) : ( fit_f = 0; );
+);
+function fit_off() ( fit_f > 0 ? ( gfx_setfont(fit_f); fit_f = 0; ); );
+function txtl(x, y, w, h, s) ( fit_on(s, w); gfx_x = x; gfx_y = y; gfx_drawstr(s, 4, x + w, y + h); fit_off(); );
+function txtc(x, y, w, h, s) ( fit_on(s, w); gfx_x = x; gfx_y = y; gfx_drawstr(s, 5, x + w, y + h); fit_off(); );
+function txtr(x, y, w, h, s) ( fit_on(s, w); gfx_x = x; gfx_y = y; gfx_drawstr(s, 6, x + w, y + h); fit_off(); );
 function inr(x, y, w, h) ( (mx >= x && mx < x + w && my >= y && my < y + h); );
 function lab(x, y, w, s) ( gfx_setfont(4); c_faint(); txtl(x, y, w, 12*UIS, s); );
 function hint(s) ( strcpy(#hint, s); );
@@ -3356,7 +3409,7 @@ function knob_draw(cx, cy, r, addr, lo, hi, hot, thick) local(u, a0, au, ac, th,
   // track + value
   col(0.235, 0.245, 0.275);
   th = 0; loop(n, arc(cx, cy, r - th*0.5, -2.36, 2.36); th += 1; );
-  hot ? ( col(1, 1, 1); ) : ( col(0.88, 0.89, 0.92); );
+  hot ? ( col(1, 1, 1); ) : ( kd_tint > 0 ? ( chcol(kd_tint - 1, 1); ) : ( col(0.88, 0.89, 0.92); ); );
   th = 0; loop(n, arc(cx, cy, r - th*0.5, min(ac, au), max(ac, au) + 0.001); th += 1; );
   // pointer
   th = 0;
@@ -4135,7 +4188,7 @@ function draw_step(c, s, x, y, w, h, ph) local(st, n, on, grp, ce, k, cw, xx, ww
   st = stp(c, s);
   n = clamp(floor(st[F_N]), 1, MAXSUB); on = st[F_ON];
   grp = floor(s/beatsteps) % 2;
-  grp ? ( col(0.137, 0.145, 0.165); ) : ( col(0.178, 0.186, 0.21); );
+  grp ? ( col(0.128, 0.135, 0.155); ) : ( col(0.19, 0.198, 0.225); );
   rr(x, y, w, h);
   on ? (
     n == 1 ? (
@@ -4245,7 +4298,9 @@ function draw_name(c, x, y, w, h) local(p, rt, sel, pk, q, bx, bw, hv, i, kr, kx
   sprintf(#kl, "%s pan", 200 + c);
   mini_knob(6000 + c*2 + 1, kx, y + h/2, kr, p + P_PAN, -1, 1, 0, 0, #kl, 1);
   sprintf(#kl, "%s volume", 200 + c);
+  kd_tint = c + 1;
   mini_knob(6000 + c*2, kx - 2*kr - 10*UIS, y + h/2, kr, p + P_VOL, 0, 1, 0.8, 0, #kl, (p[P_MODE] == 1 ? 13 : 8));
+  kd_tint = 0;
   chcol(c, 1); gfx_rect(bx, y + 4*UIS, 3*UIS, h - 8*UIS);
   tw = bw - 4*kr - 40*UIS;
   gfx_setfont(4);
@@ -4409,9 +4464,14 @@ function draw_rack(rb) local(gx, gw, ry, hy, vis, i, c, y, disp, sw, gp, s, x, n
   GLB[G_SONG] ? ( col(0.45, 0.85, 0.55); gfx_circle(x + 51*UIS, hy + 11*UIS, 2.5*UIS, 1, 1); );
   inr(x + 44*UIS, hy, 50*UIS, 22*UIS) ? ( hint("SONG: show the arrangement (chain the patterns with repeats and fills)   -   green dot: SONG MODE is on, playback follows the arrangement"); );
   x += 100*UIS;
-  toggle(1301, x, hy, 42*UIS, 22*UIS, "KEYS", GLB + G_MIN);
-  inr(x, hy, 42*UIS, 22*UIS) ? ( hint("KEYS: play the channels from a MIDI keyboard / pads (arm the track for input)  -  first channel = the note on the right"); );
-  vbox(1302, x + 44*UIS, hy, 36*UIS, 22*UIS, GLB + G_INBASE, 0, 115, 1, 12);
+  btn(1301, x, hy, 42*UIS, 22*UIS, (GLB[G_MIN] == 2 ? "NOTES" : "KEYS"), GLB[G_MIN] > 0) ? ( GLB[G_MIN] = (floor(GLB[G_MIN]) + 1) % 3; changed(); );
+  inr(x, hy, 42*UIS, 22*UIS) ? ( hint("MIDI keyboard (arm the track for input), click to switch:  off  >  KEYS: one key per channel, the first channel on the note at the right  >  NOTES: the keys play the selected channel as notes (808 lines), REC writes the pitch"); );
+  GLB[G_MIN] == 2 ? (
+    // NOTES: show which channel the keyboard plays
+    col(0.12, 0.125, 0.14); rr(x + 44*UIS, hy, 36*UIS, 22*UIS);
+    (GLB[G_SELCH] >= 0 && GLB[G_SELCH] < GLB[G_NCH]) ? ( chcol(GLB[G_SELCH], 1); gfx_rect(x + 46*UIS, hy + 5*UIS, 2*UIS, 12*UIS); gfx_setfont(4); c_text(); txtl(x + 51*UIS, hy, 28*UIS, 22*UIS, 200 + GLB[G_SELCH]); );
+    inr(x + 44*UIS, hy, 36*UIS, 22*UIS) ? ( hint("NOTES: the keyboard plays the selected channel (click a channel name to choose another)"); );
+  ) : ( vbox(1302, x + 44*UIS, hy, 36*UIS, 22*UIS, GLB + G_INBASE, 0, 115, 1, 12); );
   GLB[G_REC] ? ( col(0.9, 0.3, 0.3); ) : ( col(0.165, 0.175, 0.195); );
   rr(x + 82*UIS, hy, 33*UIS, 22*UIS);
   gfx_setfont(4); (GLB[G_REC] ? col(1, 1, 1) : col(0.84, 0.85, 0.88)); txtc(x + 82*UIS, hy, 33*UIS, 22*UIS, "REC");
@@ -4437,8 +4497,8 @@ function draw_rack(rb) local(gx, gw, ry, hy, vis, i, c, y, disp, sw, gp, s, x, n
   inr(rx, hy, 62*UIS, 22*UIS) ? ( hint("show / hide the graph editor (velocity, pitch, cutoff, pan, decay, start of every step of the selected channel)"); );
   rx -= 84*UIS;
   ex_busy = (export_req > 0 || time_precise() - ex_sent_t < 3 || (ex_done > 0 && gmem[6] != ex_done));
-  strcpy(#exl, "EXPORT");
-  ex_busy ? ( (ex_done > 0 && gmem[6] == ex_done && export_req == 0) ? ( strcpy(#exl, "EXPORTED"); ) : ( strcpy(#exl, (helper_on ? "EXPORTING" : "NO HELPER")); ); );
+  strcpy(#exl, "  EXPORT");
+  ex_busy ? ( (ex_done > 0 && gmem[6] == ex_done && export_req == 0) ? ( strcpy(#exl, "  EXPORTED"); ) : ( strcpy(#exl, (helper_on ? "  EXPORTING" : "  NO HELPER")); ); );
   btn(1106, rx, hy, 76*UIS, 22*UIS, #exl, 0) ? ( export_menu(); );
   helper_on ? ( col(0.45, 0.85, 0.55); ) : ( col(0.45, 0.46, 0.5); );
   gfx_circle(rx + 7*UIS, hy + 11*UIS, 2.5*UIS, 1, 1);
@@ -4980,6 +5040,66 @@ function draw_spacetab(x, y, w) local(kx, ky) (
   txtl(kx + 6*UIS, ky + KH + 12*UIS, w - 40*UIS, 14*UIS, "tip: a little reverb on snare and clap, a 1/8D or 1/4 delay on a perc or open hat");
 );
 
+// waveform of the channel's sample in the SOUND tab: the part that plays (from START, shaped by
+// ATTACK / DECAY at the channel's PITCH) in the channel colour, the rest dim; click / drag sets START
+function draw_wave(c, p, x, y, w, h) local(j, sl, fr, nc, srr, base, n, i, k, a, b, m, v, stp_, key, mid, s0, rf, atk, ld, e, env, hh, xx, hv, dms)
+(
+  j = CSL[c]; sl = (j >= 0 ? slp(j) : 0); fr = (j >= 0 ? sl[SL_FR] : 0);
+  col(0.07, 0.074, 0.086); rr(x, y, w, h);
+  (j < 0 || fr < 2) ? (
+    gfx_setfont(4); c_faint(); txtc(x, y, w, h, (p[P_HASFILE] ? "loading..." : "no sample  -  drop an audio file on the channel"));
+  ) : (
+    nc = max(1, sl[SL_NCH]); srr = max(1, sl[SL_SR]); base = SMP + j*SLOT;
+    n = clamp(floor(w), 8, WAVMAX);
+    key = j*7919 + fr*0.137 + n*31 + p[P_BUILTIN]*101 + p[P_HASFILE]*3;
+    (key != wv_key || time_precise() - wv_t > 1.5) ? (
+      wv_key = key; wv_t = time_precise(); wv_pk = 0.0001;
+      i = 0;
+      loop(n,
+        a = floor(i*fr/n); b = max(a + 1, floor((i + 1)*fr/n)); stp_ = max(1, floor((b - a)/48));
+        m = 0; k = a;
+        while (k < b) ( v = abs(base[k*nc]); v > m ? ( m = v; ); k += stp_; );
+        WAVC[i] = m; wv_pk = max(wv_pk, m);
+        i += 1;
+      );
+    );
+    mid = y + h/2; hh = h/2 - 2*UIS;
+    // playback shape in source frames
+    rf = srr*2^(p[P_PITCH]/12);
+    s0 = (p[P_REV] ? fr - 2 : floor(clamp(p[P_START], 0, 0.95)*fr));
+    atk = (p[P_ATK]^2)*0.2*rf;
+    dms = 10*(400^p[P_DEC]); ld = (p[P_DEC] >= 0.999 ? -1 : dms*0.001*rf);
+    i = 0;
+    loop(n,
+      xx = x + i*w/n;
+      v = WAVC[i]/wv_pk*hh;
+      e = (p[P_REV] ? s0 - i*fr/n : i*fr/n - s0);
+      env = (e < 0 ? 0 : (atk >= 1 ? min(1, e/atk) : 1)*(ld > 0 ? 0.001^(e/ld) : 1));
+      col(0.2, 0.21, 0.24); gfx_line(xx, mid - v, xx, mid + v, 1);
+      env > 0.002 ? ( chcol(c, 0.55 + 0.45*env); gfx_line(xx, mid - v*env, xx, mid + v*env, 1); );
+      i += 1;
+    );
+    col(0.15, 0.155, 0.175); gfx_line(x, mid, x + w - 1, mid, 1);
+    // START marker
+    xx = x + (p[P_REV] ? w - 1 : clamp(p[P_START], 0, 0.95)*w);
+    col(0.95, 0.95, 0.98); gfx_line(xx, y + 1, xx, y + h - 2, 1);
+    gfx_setfont(6);
+    strcpy(#wvn, (p[P_REV] ? "REVERSE" : "START")); gfx_measurestr(#wvn, a, b);
+    gfx_set(0.07, 0.074, 0.086, 0.85); gfx_rect(x + 2*UIS, y + 2*UIS, a + 6*UIS, 11*UIS); gfx_a = 1;
+    c_text(); txtl(x + 5*UIS, y + 1*UIS, 80*UIS, 12*UIS, #wvn);
+    sprintf(#wvl, "%.2f s", fr/srr); gfx_measurestr(#wvl, a, b);
+    gfx_set(0.07, 0.074, 0.086, 0.85); gfx_rect(x + w - a - 8*UIS, y + 2*UIS, a + 6*UIS, 11*UIS); gfx_a = 1;
+    c_text(); txtr(x, y + 1*UIS, w - 5*UIS, 12*UIS, #wvl);
+    hv = inr(x, y, w, h);
+    hv ? ( hint("the sample: the bright part is what plays (from START, shaped by ATTACK and DECAY)   -   click or drag to set START"); );
+    (hv && lclick && !p[P_REV]) ? ( lclick = 0; drag = 2130; );
+    (drag == 2130 && (cap & 1)) ? (
+      v = clamp((mx - x)/w, 0, 0.95);
+      v != p[P_START] ? ( p[P_START] = v; changed(); );
+    );
+  );
+);
+
 function draw_chpanel(x, y, w, h) local(c, p, rt, kx, ky, tab, k, bx, has, hv, e) (
   col(0.098, 0.102, 0.117); rr(x, y, w, h);
   col(0.15, 0.155, 0.175); gfx_roundrect(x, y, w - 1, h - 1, 3*UIS);
@@ -5093,6 +5213,9 @@ function draw_chpanel(x, y, w, h) local(c, p, rt, kx, ky, tab, k, bx, has, hv, e
       );
       seg(2120, rr_x + 4*(rr_bw + 4*UIS), rr_y, 110*UIS, rr_h, p + P_RRMODE, 2, "CYCLE", "RANDOM", 0, 0);
       inr(rr_x + 4*(rr_bw + 4*UIS), rr_y, 110*UIS, rr_h) ? ( hint("CYCLE: the takes play in turn   -   RANDOM: a random take, never the same one twice in a row"); );
+      // waveform in the space left under the takes
+      wv_y = rr_y + rr_h + 8*UIS; wv_h = y + h - 8*UIS - wv_y;
+      wv_h >= 18*UIS ? ( draw_wave(c, p, rr_x, wv_y, w - 2*(rr_x - x), wv_h); );
     ) : (
       knob(2201, kx + 0*KW, ky, p + P_VOL, 0, 1.6, 0.8, 0, "VELOCITY", 13);
       ktip(kx, ky, "VELOCITY: scales the velocity of every note of this channel by the same percentage (50% = half, 200% = double, never above 127)");
@@ -5104,7 +5227,7 @@ function draw_chpanel(x, y, w, h) local(c, p, rt, kx, ky, tab, k, bx, has, hv, e
       ky += KH + 6*UIS;
       lab(kx + 6*UIS, ky, 120*UIS, "ROLL PITCH AS");
       seg(2207, kx + 4*UIS, ky + 14*UIS, 2*KW + 40*UIS, 22*UIS, p + P_PBMODE, 2, "NOTES", "PITCH BEND", 0, 0);
-      inr(kx + 4*UIS, ky + 14*UIS, 2*KW + 40*UIS, 22*UIS) ? ( hint("NOTES: pitch = different MIDI notes   -   PITCH BEND: same note + pitch bend (true 808 slides on any synth)"); );
+      inr(kx + 4*UIS, ky + 14*UIS, 2*KW + 40*UIS, 22*UIS) ? ( hint("NOTES: pitch = different MIDI notes (cents are rounded to the nearest note)   -   PITCH BEND: same note + pitch bend (true 808 slides on any synth, cents are kept)"); );
       vbox(2208, kx + 2*KW + 56*UIS, ky + 14*UIS, 70*UIS, 22*UIS, p + P_SWING, 0, 2, 0.05, 41);
       inr(kx + 2*KW + 56*UIS, ky + 14*UIS, 70*UIS, 22*UIS) ? ( hint("this channel's share of the GROOVE: 0% = straight, 100% = as set at the top, up to 200%"); );
       toggle(2209, kx + 2*KW + 130*UIS, ky + 14*UIS, 84*UIS, 22*UIS, "PAN > CC10", p + P_MPAN);
@@ -5113,8 +5236,9 @@ function draw_chpanel(x, y, w, h) local(c, p, rt, kx, ky, tab, k, bx, has, hv, e
       inr(kx + 6*UIS, ky, 116*UIS, 22*UIS) ? ( hint("slide time for SLIDE steps in PITCH BEND mode (in NOTES mode slides are sent as legato)"); );
       ky += 28*UIS;
       gfx_setfont(4); c_faint();
-      sprintf(#stt, "Route: send from this track to the instrument track,  MIDI: channel %d -> All,  Audio: None", p[P_MCH]);
-      txtl(kx + 6*UIS, ky, w - 30*UIS, 14*UIS, #stt);
+      txtl(kx + 6*UIS, ky, w - 30*UIS, 14*UIS, "Route: a send from this track to the instrument's track,");
+      sprintf(#stt, "with Audio: None and MIDI: %d -> All", p[P_MCH]);
+      txtl(kx + 6*UIS, ky + 14*UIS, w - 30*UIS, 14*UIS, #stt);
     );
     );
   );
@@ -5466,13 +5590,13 @@ function help_text(i) (
   ) : ( i == 2 ? (
 "#Steps|- Click: switch on and select. Click a selected step: switch off.|- Right-drag: erase.  Shift + right-click: reset the step completely.|- Wheel down / up: more / fewer hits.  Shift + wheel: velocity.  Ctrl + wheel: span.||#Split, span and triplets|- SPAN makes one step cover several grid steps. SPLIT / ROLL divides it into equal hits.|- Example: on a 1/16 grid, span 4 with 3 hits is a quarter-note triplet (or ROLLS... > Quarter-note triplet).|- Click a hit in the HITS strip to mute it: great for stutters and broken rolls.||#Per-hit lanes (for split steps)|- VELOCITY, PITCH, CUTOFF and PAN: draw with the mouse; Shift or Ctrl for fine moves; wheel for one step; double-click to reset.|- PITCH: drawing lands on whole semitones. Shift or Ctrl + drag tunes in cents (+0.25 = a quarter of a semitone), Shift or Ctrl + wheel moves 10 cents.|- Shapes: rise, fall, up-and-down, down-and-up, random, flat and alternate (ping-pong). The box next to the name sets how far they go.|- TIMING: even, speeding up (hits get closer) or slowing down.|- GLIDE: pitch and filter move smoothly from hit to hit.||#Step options|- SLIDE: the previous note of the channel glides into this one (808).|- COND: play only on some loops. 1:4 = only the 1st of every 4 loops, 4:4 = only the 4th. FILL / !FILL: only while the FILL button is on / off.|- NUDGE moves the step a little in time, GATE sets the note length, CHANCE the probability.|- ROLLS...: ready-made rolls and triplets, and 4 slots for your own presets (saved with the project).";
   ) : ( i == 3 ? (
-"#Sampler channels|- VOLUME, PAN, PITCH, ATTACK, DECAY (full = whole sample), START (sample offset).|- Filter OFF / LP / HP / BP with CUTOFF and RESO.|- CHOKE: channels in the same group cut each other (closed hat stops the open hat).|- CUT SELF: a new hit stops the previous one of the same channel. REVERSE plays backwards.|- ROUND ROBIN: drop up to 3 more takes of the sound; they take turns (CYCLE) or play at random.|- OUTPUT: send the channel to pins 3/4, 5/6 ... (raise the track's channel count and use receives to mix them separately).||#808 lines|- Select the 808, open the GRAPH and choose PITCH: draw the notes over the steps.|- Toggle SLIDE per step in the row under the pitch bars. The slide time is in the channel panel.|- Fine tuning: Shift or Ctrl + drag on a pitch bar, the PITCH box of a step or the channel's PITCH knob = cents. Right-click a knob or double-click a box to type, e.g. 0.35.|- KEY, SCALE, SNAP, ROOT (GRAPH, PITCH lane) keep the notes in key. DECAY / START lanes: per-step sample settings.||#MIDI out channels|- Switch the channel to MIDI OUT, choose its MIDI CHANNEL and NOTE.|- VELOCITY scales all the notes of the channel by the same percentage: loud notes stay louder than soft ones (up to 200%, never above 127).|- Route it: on the Palmos track add a send to the instrument's track, with Audio: None and MIDI: <channel> -> All. One Palmos can drive many instruments this way.|- ROLL PITCH AS: NOTES (different notes) or PITCH BEND (same note + bend: true slides on any synth).|- The CUTOFF lane can send any CC, the PAN lane sends CC10 (PAN > CC10).||#Typing values|- Right-click a knob or double-click a value box and type: -6 (dB), 2.5k (Hz), 250 ms, L30 (pan), C3 (note).";
+"#Sampler channels|- VOLUME, PAN, PITCH, ATTACK, DECAY (full = whole sample), START (sample offset).|- Filter OFF / LP / HP / BP with CUTOFF and RESO.|- CHOKE: channels in the same group cut each other (closed hat stops the open hat).|- CUT SELF: a new hit stops the previous one of the same channel. REVERSE plays backwards.|- ROUND ROBIN: drop up to 3 more takes of the sound; they take turns (CYCLE) or play at random.|- OUTPUT: send the channel to pins 3/4, 5/6 ... (raise the track's channel count and use receives to mix them separately).||#808 lines|- Select the 808, open the GRAPH and choose PITCH: draw the notes over the steps.|- Toggle SLIDE per step in the row under the pitch bars. The slide time is in the channel panel.|- Fine tuning: Shift or Ctrl + drag on a pitch bar, the PITCH box of a step or the channel's PITCH knob = cents. Right-click a knob or double-click a box to type, e.g. 0.35.|- KEY, SCALE, SNAP, ROOT (GRAPH, PITCH lane) keep the notes in key. DECAY / START lanes: per-step sample settings.||#MIDI out channels|- Switch the channel to MIDI OUT, choose its MIDI CHANNEL and NOTE.|- VELOCITY scales all the notes of the channel by the same percentage: loud notes stay louder than soft ones (up to 200%, never above 127).|- Route it: on the Palmos track add a send to the instrument's track, with Audio: None and MIDI: <channel> -> All. One Palmos can drive many instruments this way.|- ROLL PITCH AS: NOTES (different notes) or PITCH BEND (same note + bend: true slides on any synth). Cents need PITCH BEND: in NOTES mode they are rounded to the nearest note.|- The CUTOFF lane can send any CC, the PAN lane sends CC10 (PAN > CC10).||#Typing values|- Right-click a knob or double-click a value box and type: -6 (dB), 2.5k (Hz), 250 ms, L30 (pan), C3 (note).";
   ) : ( i == 4 ? (
 "#Channel effects (FX tab, sampler channels)|- EQ: six dots on the curve. Drag a dot: left / right = frequency, up / down = boost or cut. Wheel on a mid dot: width (Q). Double-click: reset. The outer dots are low cut and high cut.|- DRIVE: analog-style saturation. A little adds warmth and punch, more turns into distortion. The volume stays matched.|- THRESH + RATIO: compressor. SIDECHAIN: let another channel push this one down (the 808 ducks under the kick).|- REVERB / DELAY: how much this channel sends to the shared reverb and delay.|- HUMANIZE: small random timing and velocity changes, different on every loop (MIDI out too).|- BYPASS FX: compare with and without the effects.||#Reverb and delay (SPACE tab, shared)|- REVERB: a plate (Dattorro). SIZE, DECAY, TONE, PRE-DELAY, LEVEL.|- DELAY: tempo-synced echo. TIME (1/32 to 1 bar, dotted, triplet), FEEDBACK, TONE, PING-PONG, LEVEL, TO REVERB.||#Random beats|- RANDOM BEAT (above the channel names): a new trap beat on every channel, built for what each channel is. Press again for another one; Ctrl+Z goes back.|- VARY: small changes, the groove stays. The arrow: only the selected channel, density, Euclidean rhythms.";
   ) : ( i == 5 ? (
 "#Patterns A to H|- Click a letter to switch (a mark under it = it has notes). Right-click: copy into it, or clear it.|- In REAPER, automate the 'Pattern' parameter of Palmos to switch patterns along the song.||#Pattern presets (the PATTERN button)|- Factory patterns: trap, drill, rage, plugg, boom bap and more. They replace the current pattern (UNDO brings it back); missing sounds are added as built-ins.|- My library: save the current pattern in one of 24 slots, load it into any pattern. With Palmos_Helper running it is kept on disk and every project shares it; without it, it stays in this project.||#Song mode|- SONG (next to the letters): chain patterns into a song, with repeats and a FILL on the last repeat. SONG MODE on: playback follows it from the start of the project. EXPORT > Song writes the whole song.|- GROOVE (top bar): swing, MPC 54-71%, shuffle, bounce, lay back, push, Dilla. Each channel has its own swing amount (SOUND tab).||#Bars, grid and zoom|- BARS: - / + to remove or add a bar, x2 to double the pattern and copy everything.|- Right-click a bar number on the ruler: copy, paste, clear or duplicate that bar.|- ZOOM - / FIT / +. Wheel over the ruler scrolls, Ctrl + wheel zooms. FOLLOW turns the page while playing.||#Meter and tempo|- METER: follow the project or pick your own (7/8, 5/4 ...), or type one. GRID can be straight or triplet.|- TEMPO: follow the project or run Palmos at its own BPM.|- Polymeter: right-click a channel name > Length, to give a channel its own loop length.||#Export to the timeline (MIDI)|- Once per session run the script Palmos_Helper (Actions > New action > Load ReaScript the first time). The dot on EXPORT turns green.|- EXPORT writes the pattern or the song at the edit cursor: one MIDI item, or one new track per channel.";
   ) : (
-"#Keyboard|If REAPER reacts to the keys instead of Palmos, enable 'Send all keyboard input to plug-in' in the FX window menu.|- Ctrl+C / Ctrl+V: copy / paste the selected step.  Del: clear it.  Enter: switch it on / off.|- Arrows: move the selection.  Shift + Left / Right: shift the whole row.|- Double-click a channel name to rename it.||#Playing and recording from a MIDI keyboard|- KEYS on: notes from the chosen note upwards play the channels (1st note = 1st channel). Arm the track and turn input monitoring on.|- REC: while playing, hits are written at the nearest step and added on every loop (overdub); when stopped, at the selected step, which then moves on.|- MET: metronome, a click on every beat while playing (higher on the first beat of the bar). Turn it off before rendering.|- Notes that don't belong to a channel pass through to the next plug-in.||#Mouse tricks|- Shift or Ctrl while dragging any control or lane = fine control.|- Double-click a knob = reset. Right-click a knob = type a value.||#Window|- UI SIZE Auto follows the window size. Fixed sizes shrink automatically if the window is too small.|- TIPS shows these notes next to the mouse. HELP opens this guide.";
+"#Keyboard|If REAPER reacts to the keys instead of Palmos, enable 'Send all keyboard input to plug-in' in the FX window menu.|- Ctrl+C / Ctrl+V: copy / paste the selected step.  Del: clear it.  Enter: switch it on / off.|- Arrows: move the selection.  Shift + Left / Right: shift the whole row.|- Double-click a channel name to rename it.||#Playing and recording from a MIDI keyboard|- KEYS on: notes from the chosen note upwards play the channels (1st note = 1st channel). Arm the track and turn input monitoring on.|- Click KEYS again for NOTES: the keyboard plays the selected channel as notes (an 808 line, a bass, a melody sample). A sampler plays its own pitch on its ROOT note (C4 for the built-in 808s); a MIDI out channel sends the notes you play. With REC on the notes are written into the steps with their pitch; stopped, every key writes the selected step and moves to the next one (step input).|- REC: while playing, hits are written at the nearest step and added on every loop (overdub); when stopped, at the selected step, which then moves on.|- MET: metronome, a click on every beat while playing (higher on the first beat of the bar). Turn it off before rendering.|- Notes that don't belong to a channel pass through to the next plug-in.||#Mouse tricks|- Shift or Ctrl while dragging any control or lane = fine control.|- Double-click a knob = reset. Right-click a knob = type a value.||#Window|- UI SIZE Auto follows the window size. Fixed sizes shrink automatically if the window is too small.|- TIPS shows these notes next to the mouse. HELP opens this guide.";
   ); ); ); ); ); );
 );
 

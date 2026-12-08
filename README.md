@@ -4,7 +4,7 @@ A step sequencer and sampler for REAPER (JSFX), built for trap beats. It works l
 
 🇬🇷 [Ελληνικά](README.el.md)
 
-![Palmos v0.8.0](media/palmos-v0.8.0-screen.png)
+![Palmos v0.9.0](media/palmos-v0.9.0-screen.png)
 
 Palmos is designed, directed and tested by apoplous, and written with the help of AI.
 
@@ -67,7 +67,8 @@ Released files carry the version in their name (e.g. `Palmos_v0.9.0.jsfx`). In t
 - Per channel: 6-band EQ, drive, compressor with sidechain, humanize. Shared plate reverb and delay.
 - Patterns A–H, song mode, fills, grooves, polymeter.
 - RANDOM BEAT, factory patterns and your own pattern library.
-- Fine tuning in cents, a metronome, recording from a MIDI keyboard (overdub on every loop).
+- Fine tuning in cents, a metronome, recording from a MIDI keyboard: one key per channel, or notes on the selected channel (808 lines), overdub on every loop.
+- Waveform of each sample with START (click to set), ATTACK and DECAY shown.
 - Undo / redo, MIDI export to the timeline, built-in help and tooltips.
 
 ## Tests
@@ -86,7 +87,7 @@ python3 t_v08_undo.py
 
 | Version | Added |
 |---|---|
-| v0.9.0 | Fine pitch in cents (Shift / Ctrl + drag on pitch bars, step PITCH boxes and the PITCH knob, or type e.g. 0.35), metronome (MET), larger user guide that scrolls, MIDI OUT VELOCITY up to 200% and in MIDI export |
+| v0.9.0 | Fine pitch in cents (Shift / Ctrl + drag on pitch bars, step PITCH boxes and the PITCH knob, or type e.g. 0.35), metronome (MET), KEYS: NOTES mode (play and record 808 lines from a MIDI keyboard), waveform with START / DECAY in the SOUND tab, larger user guide that scrolls, text that stays readable in small windows, MIDI OUT VELOCITY up to 200% and in MIDI export |
 | v0.8.1 | In Palmos Standalone: tempo and meter are always Palmos' own (no PROJECT / OWN switches). No change in REAPER |
 | v0.8.0 | Undo / redo, factory patterns and pattern library, 20 built-in sounds, Palmos_Helper (replaces Palmos_MIDI_Export). Fix: the built-in 808s play C |
 | v0.7.0 | Song mode, FILL, grooves, key / scale lock, round robin, per-step decay / start |
