@@ -17,6 +17,7 @@ Step sequencer και sampler για το REAPER (JSFX), φτιαγμένο γι
 | `test/` | Interpreter EEL2 σε Python και οι δοκιμές κάθε έκδοσης |
 | `test/fixtures/` | Παλιές εκδόσεις, για τις δοκιμές συμβατότητας των projects |
 | `media/` | Screenshots και δείγματα ήχου |
+| `standalone/` | Σε εξέλιξη: portable πρόγραμμα για Windows που τρέχει το Palmos χωρίς REAPER |
 
 ## Εγκατάσταση
 

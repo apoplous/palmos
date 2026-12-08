@@ -1,0 +1,41 @@
+# Palmos Standalone (Windows) — work in progress
+
+A portable Windows program (one `.exe`, no installer) that runs Palmos without REAPER.
+
+`Palmos.jsfx` is **not changed** for this. The program is a small host built on the [ysfx](https://github.com/JoepVanlier/ysfx) library (Apache-2.0), which compiles and runs JSFX outside REAPER. Palmos asks its host for tempo, play / stop and position, exactly as it does in REAPER; here the program answers.
+
+![Palmos running inside ysfx](docs/palmos-in-ysfx.png)
+
+## Plan
+
+| Step | What | Status |
+|---|---|---|
+| 1 | Compatibility test: Palmos inside the real ysfx engine, headless (Linux) | **done** |
+| 2 | The program: transport bar (play / stop, BPM, meter), WASAPI audio, MIDI input, menus, drag and drop, open / save project | next |
+| 3 | Windows build on GitHub Actions: a portable `.exe` as a download | |
+| 4 | Host-side features: export audio (WAV: pattern × N or the song, tail for reverb / delay, optional stems from the 8 outputs, 44.1 / 48 kHz, 24-bit), export MIDI file, pattern library on disk | |
+
+Settings and the pattern library are kept next to the `.exe` (portable).
+
+## Step 1 results
+
+`tests/build_and_run.sh` builds ysfx at a pinned commit and runs `tests/host_test.cpp`; `tests/compare_reference.py` compares the audio with the reference interpreter in `../test`. Everything passes:
+
+- Palmos v0.8.0 loads and compiles; 16 outputs; `@gfx` size 1100 × 790.
+- With the host's transport at 140 BPM it plays the demo pattern; the attack times and the loudness match the reference interpreter.
+- Offline rendering runs at about 17× real time (one minute of audio in 3.5 s) on one core: audio export will be fast.
+- The whole UI draws, with real fonts. Mouse clicks edit steps.
+- Menus (`gfx_showmenu`) reach the host, and its answer is applied.
+- A dropped WAV file loads into a channel.
+- State saves and loads into a fresh instance (this is the project file of the standalone).
+- gmem works both ways, so the host can take the place of Palmos_Helper (MIDI export, pattern library on disk).
+
+### Things the host must handle
+
+- **Ctrl + letter keys:** ysfx turns Ctrl+Z into code 282, while Palmos (like REAPER) expects 26. The host sends the control codes itself (Ctrl+C = 3, Ctrl+V = 22, Ctrl+Y = 25, Ctrl+Z = 26).
+- **Menus:** the host draws the menu Palmos asks for, including submenus (`>` / `<`), checked items (`!`), greyed items (`#`) and separators. ysfx has a parser for this (`ysfx_parse_menu`).
+- **gmem from the host:** there is no public ysfx call for it yet. The test uses the library's internal `get_gmem_address` plus the EEL2 allocator; the program will do the same, or add a small public function to ysfx.
+
+## Licences
+
+The ysfx library is Apache-2.0 (its JUCE plugin, which we do not use, is AGPL). The other libraries for audio, MIDI and the window will be chosen with permissive licences as well, so nothing forces the program open-source or blocks selling it later.
