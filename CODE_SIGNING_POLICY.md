@@ -5,7 +5,7 @@ Free code signing provided by [SignPath.io](https://about.signpath.io), certific
 
 ## What is signed
 
-Only `Palmos.exe` (Palmos Standalone for Windows), built by GitHub Actions from this public repository (`.github/workflows/release.yml`). Nothing else is signed with the project's certificate; the third-party libraries listed in `THIRD_PARTY_NOTICES.md` are compiled from their published source code into the exe.
+Only `Palmos.exe` (Palmos Standalone for Windows, released as `Palmos_Standalone_v….exe`), built by GitHub Actions from this public repository (`.github/workflows/release.yml`). Nothing else is signed with the project's certificate; the third-party libraries listed in `THIRD_PARTY_NOTICES.md` are compiled from their published source code into the exe.
 
 ## Team roles
 

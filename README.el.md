@@ -64,6 +64,8 @@ python3 t_v08_undo.py
 
 Το Palmos είναι ελεύθερο λογισμικό με άδεια GNU GPL v3 ή νεότερη: μπορείς να το χρησιμοποιείς, να το αλλάζεις και να το μοιράζεσαι, αρκεί ό,τι μοιράζεσαι να μένει κι αυτό ανοιχτό. Δεν συνοδεύεται από καμία εγγύηση. Δες το [LICENSE](LICENSE) και, για τις βιβλιοθήκες του standalone, το [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-Λήψη: από τα [Releases](../../releases). Η πολιτική ψηφιακής υπογραφής και το απόρρητο: [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md).
+Λήψη: από τα [Releases](../../releases). Το `Palmos_Standalone_v….exe` δεν είναι ακόμα ψηφιακά υπογεγραμμένο. Αν τα Windows πουν «Τα Windows προστάτευσαν τον υπολογιστή σας», πάτα **Περισσότερες πληροφορίες** και μετά **Εκτέλεση οπωσδήποτε**. Αν το μπλοκάρει ο **Έξυπνος έλεγχος εφαρμογών** των Windows 11, δεν υπάρχει εξαίρεση: χρησιμοποίησε το Palmos στο REAPER μέχρι να βγει υπογεγραμμένη έκδοση. Για να ελέγξεις ότι το αρχείο είναι αυτό που έφτιαξε το repository, σύγκρινε το `Get-FileHash .\Palmos_Standalone_v0.1.1.exe` (PowerShell) με την τιμή `sha256:` δίπλα στο αρχείο στα Releases.
+
+Η πολιτική ψηφιακής υπογραφής και το απόρρητο: [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md).
 
 © 2026 apoplous.tech

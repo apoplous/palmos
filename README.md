@@ -12,6 +12,19 @@ Current version: **v0.8.1** · [apoplous.tech](https://apoplous.tech) · free so
 
 From [Releases](../../releases): `Palmos_v….jsfx` for REAPER, the optional `Palmos_Helper_v….lua` script, and `Palmos_Standalone_v….exe`, a portable Windows program that runs Palmos without REAPER (see [standalone/](standalone/)).
 
+### Running Palmos Standalone on Windows
+
+The exe is not code-signed yet (see [Code signing policy](#code-signing-policy)), so Windows may warn before the first start:
+
+- **"Windows protected your PC"** (SmartScreen): click **More info**, then **Run anyway**. This is asked once.
+- **"Smart App Control blocked an app"**: this Windows 11 feature blocks every unsigned program and has no per-app exception. Use Palmos in REAPER instead, or wait for a signed release.
+
+To check that your download is the file built by this repository, compare its SHA-256 with the `sha256:` value shown next to the file on the Releases page. In PowerShell:
+
+```powershell
+Get-FileHash .\Palmos_Standalone_v0.1.1.exe -Algorithm SHA256
+```
+
 ## Files
 
 | File | What it is |
@@ -74,7 +87,7 @@ Palmos Standalone uses third-party libraries under compatible licences: see [THI
 
 Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org) *(applied for; releases are not signed until it is approved)*.
 
-- **Signed:** only `Palmos.exe`, built by GitHub Actions from this repository ([release workflow](.github/workflows/release.yml)).
+- **Signed:** only `Palmos.exe` (released as `Palmos_Standalone_v….exe`), built by GitHub Actions from this repository ([release workflow](.github/workflows/release.yml)).
 - **Team:** committer, reviewer and approver: [Dimitris (apoplous)](https://github.com/apoplous). Every signing request is approved by hand; multi-factor authentication is used on GitHub and SignPath.
 - **Privacy:** Palmos and Palmos Standalone make no network connections and send no data anywhere. Settings, projects and the pattern library are files on your computer.
 
