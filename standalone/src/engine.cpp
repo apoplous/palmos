@@ -20,7 +20,7 @@ namespace pm {
 const unsigned GLB = 0, G_PAT = 19, G_BARS = 5, G_SONG = 37, G_SONGN = 38;
 const unsigned PATB = 3880, SONG = 761880, MAXST = 128;
 // gmem protocol (Palmos_Helper.lua)
-const unsigned GM_REQ = 0, GM_MODE = 1, GM_LEN = 2, GM_NEV = 3, GM_NCH = 4, GM_BEAT = 5, GM_ACK = 6;
+const unsigned GM_REQ = 0, GM_MODE = 1, GM_LEN = 2, GM_NEV = 3, GM_NCH = 4, GM_BEAT = 5, GM_ACK = 6, GM_STANDALONE = 7;
 const unsigned EXNAME = 100, EXG = 2000;
 const unsigned GLIB = 300000, NLIB = 24, LIBSZ = 30000, LIBH = 35;
 }
@@ -69,8 +69,31 @@ bool Engine::make_instance(ysfx_t *&fx, double sr, uint32_t block, std::string &
     ysfx_set_sample_rate(fx, sr);
     ysfx_set_block_size(fx, block);
     ysfx_set_midi_capacity(fx, 1024, true);
+    gmem_write(fx, pm::GM_STANDALONE, standalone_ ? 1 : 0);   // before @init / the first block
     ysfx_init(fx);
     return true;
+}
+
+// one silent block, so Palmos settles (e.g. takes over tempo / meter) before "saved" is recorded
+void Engine::settle()
+{
+    std::lock_guard<std::mutex> lk(fx_mutex_);
+    if (!fx_ || outs_.empty()) return;
+    ysfx_time_info_t ti{};
+    ti.tempo = tempo_.load(); ti.playback_state = ysfx_playback_paused;
+    ti.time_signature[0] = (uint32_t)num_.load(); ti.time_signature[1] = (uint32_t)den_.load();
+    ysfx_set_time_info(fx_, &ti);
+    ysfx_process_float(fx_, nullptr, outs_.data(), 0, (uint32_t)outs_.size(), std::min<uint32_t>(64, max_block_));
+    if (v_tempo_ && *v_tempo_ >= 20) tempo_ = (double)*v_tempo_;
+    if (v_num_ && *v_num_ >= 1) num_ = (int)*v_num_;
+    if (v_den_ && *v_den_ >= 1) den_ = (int)*v_den_;
+}
+
+void Engine::bind_vars()
+{
+    v_tempo_ = fx_ ? ysfx_find_var(fx_, "eff_tempo") : nullptr;
+    v_num_ = fx_ ? ysfx_find_var(fx_, "cur_num") : nullptr;
+    v_den_ = fx_ ? ysfx_find_var(fx_, "cur_den") : nullptr;
 }
 
 bool Engine::load(const std::string &jsfx_path, const std::string &library_file, std::string &err)
@@ -79,12 +102,14 @@ bool Engine::load(const std::string &jsfx_path, const std::string &library_file,
     library_file_ = library_file;
     ysfx_guess_file_roots(cfg_, jsfx_path.c_str());
     if (!make_instance(fx_, sr_, max_block_, err)) return false;
+    bind_vars();
     outbuf_.assign(ysfx_get_num_outputs(fx_), std::vector<float>(max_block_, 0.f));
     outs_.clear();
     for (auto &b : outbuf_) outs_.push_back(b.data());
     lib_read_file();
     lib_saved_req_ = gmem_read(fx_, pm::GLIB + 1);
     export_ack_ = gmem_read(fx_, pm::GM_REQ);
+    settle();
     mark_saved();
     return true;
 }
@@ -163,6 +188,10 @@ void Engine::process(float *left, float *right, uint32_t frames)
         }
         midi.clear();
         ysfx_process_float(fx_, nullptr, outs_.data(), 0, (uint32_t)outs_.size(), n);
+        // follow Palmos' own tempo and meter
+        if (v_tempo_ && *v_tempo_ >= 20) tempo_ = (double)*v_tempo_;
+        if (v_num_ && *v_num_ >= 1) num_ = (int)*v_num_;
+        if (v_den_ && *v_den_ >= 1) den_ = (int)*v_den_;
         ysfx_midi_event_t out_ev;
         while (ysfx_receive_midi(fx_, &out_ev)) {}   // MIDI out channels: nowhere to go in the standalone (yet)
         for (uint32_t i = 0; i < n; ++i) {
@@ -420,6 +449,7 @@ bool Engine::load_project(const std::string &path, std::string &err)
     if (!ok) { err = "Palmos could not load the project"; return false; }
     set_tempo(hdr[0]);
     set_meter((int)hdr[1], (int)hdr[2]);
+    settle();
     mark_saved();
     return true;
 }
@@ -432,9 +462,11 @@ bool Engine::new_project(std::string &err)
     {
         std::lock_guard<std::mutex> lk(fx_mutex_);
         std::swap(fx_, nfx);
+        bind_vars();
     }
     ysfx_free(nfx);   // the gfx config is set again by the UI (it owns the frame buffer)
     lib_read_file();
+    settle();
     mark_saved();
     return true;
 }

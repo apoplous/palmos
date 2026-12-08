@@ -17,9 +17,10 @@ A portable Windows program (one `.exe`, no installer) that runs Palmos without R
 
 Settings and the pattern library are kept next to the `.exe` (portable).
 
-## The program (v0.1.0)
+## The program (v0.1.1)
 
-- **Top bar:** FILE menu (new, open, save, export audio), PLAY / STOP (also the space bar), BPM (wheel, drag, double-click to type), METER, position, level meter, audio device and buffer size, MIDI input.
+- **Top bar:** FILE menu (new, open, save, export audio), PLAY / STOP (also the space bar), position, level meter, audio device and buffer size, MIDI input.
+- **Tempo and meter** are set in Palmos (TEMPO / METER). In the standalone Palmos has no PROJECT / OWN switches: the host sets `gmem[7] = 1` and Palmos keeps its own tempo and meter (projects from 0.1.0 take over their saved tempo once).
 - **Below:** Palmos itself, filling the window (UI SIZE: Auto scales it).
 - **Projects:** `.palmos` files (Palmos state + tempo + meter). The last project opens at start; a `.palmos` file can be dropped on the window or given on the command line.
 - **Export audio:** pattern × N or the song, tail in seconds, stems (one file per Palmos output), 44.1 / 48 / 96 kHz, 16 / 24-bit. Renders offline (about 17× real time), in the background.

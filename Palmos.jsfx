@@ -1,8 +1,8 @@
-desc:Palmos Step Sequencer v0.8.0 [apoplous]
+desc:Palmos Step Sequencer v0.8.1 [apoplous]
 //tags: sequencer drum machine sampler midi trap rolls tuplets
 //author: apoplous.tech
 //
-// Palmos v0.8.0 - step sequencer + sampler for REAPER
+// Palmos v0.8.1 - step sequencer + sampler for REAPER
 // Channel rack with per-channel sampler or MIDI out, any meter, tuplets (span + split),
 // rolls with per-hit velocity / pitch / filter-cutoff lanes, glide, choke groups, multi-out,
 // per-channel EQ / drive / compressor (sidechain) / humanize, shared plate reverb + tempo delay,
@@ -2268,7 +2268,7 @@ function demo_on(c, s, vel) local(st, ce) (
 
 // ---------------------------------------------------------------- runtime state
 memset(VB, 0, NV*VF);
-eff_tempo = 120; prj_tempo = 120; hscroll = 0; follow = 1; block_tick = 0; export_req = 0; ex_done = 0; ex_sent_t = -1000; ren_c = -1; pat_req = -1; rec_touch = 0; ed_id = 0; ls9 = slider9;
+standalone = 0; eff_tempo = 120; prj_tempo = 120; hscroll = 0; follow = 1; block_tick = 0; export_req = 0; ex_done = 0; ex_sent_t = -1000; ren_c = -1; pat_req = -1; rec_touch = 0; ed_id = 0; ls9 = slider9;
 memset(PBR, 0, 64); i = 0; loop(16, PBR[i*4] = 8192; i += 1; );
 vhi = 0; vcount = 1; qn = 0; qi = 0; mbn = 0; non = 0;
 last_qb = -1000; was_playing = 0; playing = 0; cur_qn = 0;
@@ -2304,6 +2304,12 @@ sc = GLB[G_SELCH];
 block_tick += 1;
 prj_num = (ts_num >= 1 ? ts_num : 4);
 prj_den = (ts_denom >= 1 ? ts_denom : 4);
+// in Palmos Standalone (it sets gmem[7]) tempo and meter are always Palmos' own; an older project takes over the host's once
+standalone = (gmem[7] == 1);
+standalone ? (
+  !GLB[G_TMODE] ? ( GLB[G_BPM] = clamp(floor(tempo*2 + 0.5)/2, 40, 300); GLB[G_TMODE] = 1; );
+  !GLB[G_MMODE] ? ( GLB[G_NUM] = prj_num; GLB[G_DEN] = prj_den; GLB[G_MMODE] = 1; );
+);
 update_geom();
 geom_key != last_geom ? ( dirty = 1; last_geom = geom_key; );
 
@@ -3908,7 +3914,7 @@ function presets_menu(c, s, x, y) local(r, u) (
 );
 
 function meter_menu(x, y) local(r) (
-  strcpy(#m, (GLB[G_MMODE] ? "Follow the project meter|" : "!Follow the project meter|"));
+  strcpy(#m, (standalone ? "#Meter|" : (GLB[G_MMODE] ? "Follow the project meter|" : "!Follow the project meter|")));
   strcat(#m, "|2/4|3/4|4/4|5/4|6/4|7/4||3/8|5/8|6/8|7/8|9/8|11/8|12/8|13/8||5/16|7/16|15/16||Type a meter...");
   gfx_x = x; gfx_y = y;
   r = gfx_showmenu(#m);
@@ -3989,12 +3995,14 @@ function draw_top() local(x, cy, chh, w, h, pos, bar, bt, bmax, rx) (
   txtl(PADX, 6*UIS, 100*UIS, 24*UIS, "PALMOS");
   inr(PADX, 4*UIS, 90*UIS, 44*UIS) ? ( hint("about Palmos and the user guide"); lclick ? ( lclick = 0; help_open = 1; help_page = 0; ); );
   gfx_setfont(4); c_faint();
-  txtl(PADX, 30*UIS, 100*UIS, 14*UIS, "v0.8.0");
+  txtl(PADX, 30*UIS, 100*UIS, 14*UIS, "v0.8.1");
   x = 112*UIS; cy = 24*UIS; chh = 22*UIS;
   lab(x, 7*UIS, 120*UIS, "METER");
-  seg(1001, x, cy, 96*UIS, chh, GLB + G_MMODE, 2, "PROJECT", "OWN", 0, 0);
-  inr(x, cy, 96*UIS, chh) ? ( hint("METER: follow the meter of the REAPER project, or use your own (choose it in the box on the right)"); );
-  x += 104*UIS;
+  !standalone ? (
+    seg(1001, x, cy, 96*UIS, chh, GLB + G_MMODE, 2, "PROJECT", "OWN", 0, 0);
+    inr(x, cy, 96*UIS, chh) ? ( hint("METER: follow the meter of the REAPER project, or use your own (choose it in the box on the right)"); );
+    x += 104*UIS;
+  );
   meter_edit ? ( meter_edit = 0; ed_begin(1002, x, cy, 72*UIS, chh, GLB + G_NUM, 1, 32, 1, 30); );
   ed_id == 1002 ? ( ed_draw(x, cy, 72*UIS, chh); ) : (
     sprintf(#tm, "%d/%d", cur_num, cur_den);
@@ -4005,7 +4013,7 @@ function draw_top() local(x, cy, chh, w, h, pos, bar, bt, bmax, rx) (
     gfx_line(x + 72*UIS - 13*UIS, cy + chh/2 - 2*UIS, x + 72*UIS - 9.5*UIS, cy + chh/2 + 1.5*UIS, 1);
     gfx_line(x + 72*UIS - 9.5*UIS, cy + chh/2 + 1.5*UIS, x + 72*UIS - 6*UIS, cy + chh/2 - 2*UIS, 1);
     inr(x, cy, 72*UIS, chh) ? (
-      hint((GLB[G_MMODE] ? "own meter  -  click: choose or type a meter" : "meter follows the REAPER project  -  click: choose your own or type one (e.g. 7/8)"));
+      hint((GLB[G_MMODE] ? "meter  -  click: choose or type a meter" : "meter follows the REAPER project  -  click: choose your own or type one (e.g. 7/8)"));
       lclick ? ( lclick = 0; meter_menu(x, cy + chh); );
     );
   );
@@ -4025,11 +4033,15 @@ function draw_top() local(x, cy, chh, w, h, pos, bar, bt, bmax, rx) (
   x += 128*UIS;
   col(0.16, 0.165, 0.185); gfx_rect(x - 6*UIS, 12*UIS, 1, TOPH - 24*UIS);
   lab(x, 7*UIS, 100*UIS, "TEMPO");
-  inr(x, cy, 96*UIS, chh) ? ( hint("TEMPO: follow the REAPER project tempo, or run Palmos at its own BPM (double-click the number to type it)"); );
-  seg(1014, x, cy, 96*UIS, chh, GLB + G_TMODE, 2, "PROJECT", "OWN", 0, 0) ? (
-    GLB[G_TMODE] ? ( GLB[G_BPM] = floor(prj_tempo*2 + 0.5)/2; );
+  !standalone ? (
+    inr(x, cy, 96*UIS, chh) ? ( hint("TEMPO: follow the REAPER project tempo, or run Palmos at its own BPM (double-click the number to type it)"); );
+    seg(1014, x, cy, 96*UIS, chh, GLB + G_TMODE, 2, "PROJECT", "OWN", 0, 0) ? (
+      GLB[G_TMODE] ? ( GLB[G_BPM] = floor(prj_tempo*2 + 0.5)/2; );
+    );
+    x += 100*UIS;
+  ) : (
+    inr(x, cy, 58*UIS, chh) ? ( hint("TEMPO in BPM  -  drag or wheel to change, double-click to type it"); );
   );
-  x += 100*UIS;
   GLB[G_TMODE] ? ( vbox(1015, x, cy, 58*UIS, chh, GLB + G_BPM, 40, 300, 0.5, 22); ) : (
     sprintf(#tm, "%.1f", prj_tempo);
     col(0.12, 0.125, 0.14); rr(x, cy, 58*UIS, chh);
@@ -5393,7 +5405,7 @@ function help_tab(i) (
 
 function help_text(i) (
   i == 0 ? (
-"#PALMOS  -  step sequencer & sampler for REAPER||Palmos (Greek for 'pulse') is a channel-rack step sequencer made for modern beat making: rolls of any density, triplets and any tuplet, 808 slides, and control of velocity, pitch, filter and pan for every single hit.||Every channel is either a SAMPLER, which plays audio inside Palmos, or MIDI OUT, which drives any instrument on another track. On top of that: patterns A to H, conditions, swing, polymeter, live playing and recording from a MIDI keyboard, export to the timeline as MIDI, pattern presets with your own library, and undo.||#How the screen is organised|- Top bar: meter, grid, bars, tempo, groove, master, position, UI size, add channel.|- Channel rack: one row per channel. Left: mute, solo, name, volume and pan. Right: the steps.|- Graph: velocity, pitch, cutoff or pan of every step of the selected channel.|- Bottom left: the sound of the selected channel. Bottom right: the selected step, its hits and lanes.||#Getting help|- Turn TIPS on (bottom right) and rest the mouse on anything: a note explains what it does.|- The line at the very bottom always shows the same help for whatever is under the mouse.||Version 0.8.0  -  made by apoplous.tech with Claude.";
+"#PALMOS  -  step sequencer & sampler for REAPER||Palmos (Greek for 'pulse') is a channel-rack step sequencer made for modern beat making: rolls of any density, triplets and any tuplet, 808 slides, and control of velocity, pitch, filter and pan for every single hit.||Every channel is either a SAMPLER, which plays audio inside Palmos, or MIDI OUT, which drives any instrument on another track. On top of that: patterns A to H, conditions, swing, polymeter, live playing and recording from a MIDI keyboard, export to the timeline as MIDI, pattern presets with your own library, and undo.||#How the screen is organised|- Top bar: meter, grid, bars, tempo, groove, master, position, UI size, add channel.|- Channel rack: one row per channel. Left: mute, solo, name, volume and pan. Right: the steps.|- Graph: velocity, pitch, cutoff or pan of every step of the selected channel.|- Bottom left: the sound of the selected channel. Bottom right: the selected step, its hits and lanes.||#Getting help|- Turn TIPS on (bottom right) and rest the mouse on anything: a note explains what it does.|- The line at the very bottom always shows the same help for whatever is under the mouse.||Version 0.8.1  -  made by apoplous.tech with Claude.";
   ) : ( i == 1 ? (
 "#Your first beat in two minutes|1. Press play in REAPER. The demo pattern plays (built-in kick, snare, clap, hats and 808).|2. Click a step to switch it on. Click it again to switch it off. Hold the right button and drag to erase.|3. Click a channel name to select it and hear it. Its sound is in the panel at the bottom left.|4. Load your own sounds: drag audio files from Explorer / Finder or from REAPER's Media Explorer onto a channel. Drop them on empty space to add new channels.|5. Make a hi-hat roll: rest the mouse on a step and turn the wheel down. Each notch adds a hit.|6. Shape the roll in the step editor (bottom right): pick a shape for VELOCITY or PITCH, or draw the bars.|7. Make the pattern longer with BARS (+ or x2), change the grid with GRID, the meter with METER.|8. Use another pattern (B, C ...) for the chorus, and automate the Pattern parameter in REAPER to switch.|9. Out of ideas? RANDOM BEAT (above the channel names) makes a new beat every time you press it.||#Good to know|- UNDO / REDO (bottom right, or Ctrl+Z / Ctrl+Y): up to 60 steps back. REAPER's own undo works too.|- 20 built-in sounds (3 kicks, 3 snares, 3 claps, hats, open hats, 3 808s, cowbell, tom, perc): SOUND tab, < > or click the name.|- PATTERN (left of the letters A-H): ready-made patterns, and your own library.|- Everything is saved with the REAPER project. Double-click a value box or right-click a knob to type a value.";
   ) : ( i == 2 ? (
@@ -5416,7 +5428,7 @@ function draw_help() local(w, h, x, y, i, tx, tw, th, bw, ly, lh, first, key) (
   col(0.1, 0.105, 0.12); rr(x, y, w, h);
   col(0.24, 0.25, 0.28); gfx_roundrect(x, y, w - 1, h - 1, 4*UIS);
   gfx_setfont(3); col(0.97, 0.97, 0.99); txtl(x + 22*UIS, y + 12*UIS, 120*UIS, 28*UIS, "PALMOS");
-  gfx_setfont(4); c_faint(); txtl(x + 112*UIS, y + 14*UIS, 300*UIS, 28*UIS, "user guide   v0.8.0");
+  gfx_setfont(4); c_faint(); txtl(x + 112*UIS, y + 14*UIS, 300*UIS, 28*UIS, "user guide   v0.8.1");
   btn(9001, x + w - 40*UIS, y + 14*UIS, 26*UIS, 24*UIS, "X", 0) ? ( help_open = 0; );
   i = 0; tx = x + 22*UIS;
   loop(7,

@@ -41,9 +41,13 @@ public:
     bool load(const std::string &jsfx_path, const std::string &library_file, std::string &err);
     void set_audio_format(double sample_rate, uint32_t max_block);
     ysfx_t *fx() { return fx_; }
+    // standalone mode (default): Palmos keeps its own tempo and meter (no PROJECT / OWN switches)
+    void set_standalone_mode(bool on) { standalone_ = on; }
     const std::string &last_log() const { return log_; }
 
     // --- transport (any thread) ------------------------------------------------------------
+    // tempo and meter belong to Palmos (its TEMPO / METER boxes); the engine follows them.
+    // set_tempo / set_meter only matter for projects that still follow the host (they are adopted once)
     void play();
     void stop();                  // stops and returns to the start
     void toggle() { is_playing() ? stop() : play(); }
@@ -93,6 +97,10 @@ private:
     void lib_read_file();
     bool lib_write_file();
     double vmem(unsigned addr) { return ysfx_read_vmem_single(fx_, addr); }
+    void bind_vars();
+    void settle();
+    bool standalone_ = true;
+    ysfx_real *v_tempo_ = nullptr, *v_num_ = nullptr, *v_den_ = nullptr;
 
     ysfx_config_t *cfg_ = nullptr;
     ysfx_t *fx_ = nullptr;

@@ -95,14 +95,14 @@ int main(int argc, char **argv)
     // ---------------------------------------------------------------- transport
     std::vector<float> l(512), r(512);
     float pk = 0;
-    e.set_tempo(120);
     e.play();
     for (int i = 0; i < 188; ++i) {   // ~2 s
         e.process(l.data(), r.data(), 512);
         for (int k = 0; k < 512; ++k) pk = std::max(pk, std::fabs(l[k]));
     }
     double qn = e.position_qn();
-    check("play: sound and the position moves with the tempo", pk > 0.1 && std::fabs(qn - 188 * 512 / 48000.0 * 2) < 0.01, "peak " + std::to_string(pk) + " qn " + std::to_string(qn));
+    check("play: sound, the position moves with Palmos' tempo (140)", pk > 0.1 && e.tempo() == 140 && std::fabs(qn - 188 * 512 / 48000.0 * 140 / 60) < 0.05, "peak " + std::to_string(pk) + " qn " + std::to_string(qn));
+    check("standalone: Palmos switched to its own tempo and meter", ysfx_read_vmem_single(e.fx(), 12) == 1 && ysfx_read_vmem_single(e.fx(), 1) == 1);
     e.stop();
     run(e, 2);
     check("stop returns to the start", e.position_qn() == 0 && !e.is_playing());
@@ -128,7 +128,6 @@ int main(int argc, char **argv)
     run(e, 30);
     check("dropped file on channel 2", ysfx_read_vmem_single(e.fx(), 1000 + 64 + 21) == 1);
     std::string prj = work + "/test project.palmos";
-    e.set_tempo(97.5); e.set_meter(7, 8);
     check("save project", e.save_project(prj, err), err);
     check("not modified after save", !e.modified());
     check("new project", e.new_project(err), err);
@@ -136,12 +135,10 @@ int main(int argc, char **argv)
     check("new project: the step is gone", ysfx_read_vmem_single(e.fx(), 4000 + 4 * 12) == 0);
     check("load project", e.load_project(prj, err), err);
     run(e, 10);
-    check("loaded: step, tempo, meter back", ysfx_read_vmem_single(e.fx(), 4000 + 4 * 12) == 1 && e.tempo() == 97.5 && e.meter_num() == 7 && e.meter_den() == 8);
+    check("loaded: the step is back", ysfx_read_vmem_single(e.fx(), 4000 + 4 * 12) == 1);
     run(e, 40);
     check("loaded: channel 2 has its sample file again", ysfx_read_vmem_single(e.fx(), 1000 + 64 + 21) == 1);
     check("not a project -> error", !e.load_project(jsfx, err), err);
-    e.set_tempo(140); e.set_meter(4, 4);
-
     // ---------------------------------------------------------------- MIDI export (Palmos EXPORT button -> gmem -> .mid)
     for (int i = 0; i < 12; ++i) { e.helper_tick(); run(e, 1); std::this_thread::sleep_for(std::chrono::milliseconds(40)); }
     check("Palmos sees the standalone as its helper", ysfx_read_var(e.fx(), "helper_on") == 1);
@@ -227,6 +224,27 @@ int main(int argc, char **argv)
     len = wav_seconds(work + "/pattern while song.wav", nullptr, &peak);
     check("pattern export with song mode on renders only the current pattern (B, empty)", ok && std::fabs(len - (4 * 60.0 / 140.0 + 0.5)) < 0.01 && peak < 1e-4,
           std::to_string(len) + " s, peak " + std::to_string(peak));
+    // (last: these engines share gmem with the one above)
+    // a project from Palmos Standalone 0.1.0 (Palmos following the host): tempo and meter are taken over once
+    {
+        Engine old;
+        old.set_standalone_mode(false);
+        old.load(jsfx, "", err);
+        old.set_audio_format(48000, 512);
+        old.set_tempo(97.5); old.set_meter(7, 8);
+        std::vector<float> a(512), b(512);
+        for (int i = 0; i < 5; ++i) old.process(a.data(), b.data(), 512);
+        old.save_project(work + "/old.palmos", err);
+        Engine e3;
+        e3.load(jsfx, "", err);
+        e3.set_audio_format(48000, 512);
+        e3.load_project(work + "/old.palmos", err);
+        for (int i = 0; i < 5; ++i) e3.process(a.data(), b.data(), 512);
+        check("0.1.0 project: Palmos takes 97.5 BPM and 7/8 as its own", e3.tempo() == 97.5 && e3.meter_num() == 7 && e3.meter_den() == 8 &&
+              ysfx_read_vmem_single(e3.fx(), 12) == 1 && ysfx_read_vmem_single(e3.fx(), 13) == 97.5,
+              std::to_string(e3.tempo()) + " " + std::to_string(e3.meter_num()) + "/" + std::to_string(e3.meter_den()));
+    }
+
     std::printf("FAILS: %d\n", g_fails);
     return g_fails ? 1 : 0;
 }
