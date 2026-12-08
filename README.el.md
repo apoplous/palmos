@@ -6,7 +6,7 @@ Step sequencer και sampler για το REAPER (JSFX), φτιαγμένο γι
 
 ![Palmos v0.8.0](media/palmos-v0.8.0-screen.png)
 
-Τρέχουσα έκδοση: **v0.8.1** · [apoplous.tech](https://apoplous.tech)
+Τρέχουσα έκδοση: **v0.9.0** · [apoplous.tech](https://apoplous.tech)
 
 Το Palmos το σχεδιάζει, το κατευθύνει και το δοκιμάζει ο apoplous· ο κώδικας γράφεται με τη βοήθεια AI.
 
@@ -23,7 +23,7 @@ Step sequencer και sampler για το REAPER (JSFX), φτιαγμένο γι
 
 ## Εγκατάσταση
 
-**Άμεση λήψη (v0.8.1):** [Palmos_v0.8.1.jsfx](https://github.com/apoplous/palmos/releases/download/palmos-0.8.1-standalone-0.1.1/Palmos_v0.8.1.jsfx) · [Palmos_Helper_v0.4.0.lua](https://github.com/apoplous/palmos/releases/download/palmos-0.8.1-standalone-0.1.1/Palmos_Helper_v0.4.0.lua) (προαιρετικό) · [Palmos_Standalone_v0.1.1.exe](https://github.com/apoplous/palmos/releases/download/palmos-0.8.1-standalone-0.1.1/Palmos_Standalone_v0.1.1.exe) (Windows, χωρίς REAPER) · παλιότερες εκδόσεις: [Releases](../../releases)
+**Άμεση λήψη (v0.9.0):** [Palmos_v0.9.0.jsfx](https://github.com/apoplous/palmos/releases/download/palmos-0.9.0-standalone-0.1.2/Palmos_v0.9.0.jsfx) · [Palmos_Helper_v0.4.0.lua](https://github.com/apoplous/palmos/releases/download/palmos-0.9.0-standalone-0.1.2/Palmos_Helper_v0.4.0.lua) (προαιρετικό) · [Palmos_Standalone_v0.1.2.exe](https://github.com/apoplous/palmos/releases/download/palmos-0.9.0-standalone-0.1.2/Palmos_Standalone_v0.1.2.exe) (Windows, χωρίς REAPER) · παλιότερες εκδόσεις: [Releases](../../releases)
 
 ### Με το ReaPack (προτείνεται: εγκατάσταση και ενημερώσεις με ένα κλικ)
 
@@ -54,6 +54,7 @@ Step sequencer και sampler για το REAPER (JSFX), φτιαγμένο γι
 - Ανά κανάλι: EQ 6 μπαντών, drive, compressor με sidechain, humanize. Κοινό plate reverb και delay.
 - Patterns A–H, song mode, fills, grooves, polymeter.
 - RANDOM BEAT, έτοιμα patterns και δική σου βιβλιοθήκη patterns.
+- Τόνος σε cents, μετρονόμος, ηχογράφηση από MIDI keyboard (προσθέτει σε κάθε λούπα).
 - Undo / redo, εξαγωγή σε MIDI στο timeline, οδηγός και tooltips μέσα στο plugin.
 
 ## Δοκιμές
@@ -72,6 +73,7 @@ python3 t_v08_undo.py
 
 | Έκδοση | Τι προστέθηκε |
 |---|---|
+| v0.9.0 | Τόνος σε cents (Shift / Ctrl + σύρσιμο σε μπάρες pitch, κουτιά PITCH και knob PITCH, ή πληκτρολόγηση π.χ. 0.35), μετρονόμος (MET), μεγαλύτερος οδηγός με κύλιση, VELOCITY στα MIDI OUT έως 200% και στην εξαγωγή MIDI |
 | v0.8.1 | Στο Palmos Standalone: τέμπο και μέτρο πάντα δικά του (χωρίς PROJECT / OWN). Καμία αλλαγή στο REAPER |
 | v0.8.0 | Undo / redo, έτοιμα patterns και βιβλιοθήκη, 20 ενσωματωμένοι ήχοι, Palmos_Helper (αντικαθιστά το Palmos_MIDI_Export), διόρθωση: τα ενσωματωμένα 808 είναι C |
 | v0.7.0 | Song mode, FILL, grooves, κλίμακα, round robin, decay / start ανά βήμα |
@@ -82,7 +84,7 @@ python3 t_v08_undo.py
 
 Το Palmos είναι ελεύθερο λογισμικό με άδεια GNU GPL v3 ή νεότερη: μπορείς να το χρησιμοποιείς, να το αλλάζεις και να το μοιράζεσαι, αρκεί ό,τι μοιράζεσαι να μένει κι αυτό ανοιχτό. Δεν συνοδεύεται από καμία εγγύηση. Δες το [LICENSE](LICENSE) και, για τις βιβλιοθήκες του standalone, το [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-Λήψη: από τα [Releases](../../releases). Το `Palmos_Standalone_v….exe` δεν είναι ακόμα ψηφιακά υπογεγραμμένο. Αν τα Windows πουν «Τα Windows προστάτευσαν τον υπολογιστή σας», πάτα **Περισσότερες πληροφορίες** και μετά **Εκτέλεση οπωσδήποτε**. Αν το μπλοκάρει ο **Έξυπνος έλεγχος εφαρμογών** των Windows 11, δεν υπάρχει εξαίρεση: χρησιμοποίησε το Palmos στο REAPER μέχρι να βγει υπογεγραμμένη έκδοση. Για να ελέγξεις ότι το αρχείο είναι αυτό που έφτιαξε το repository, σύγκρινε το `Get-FileHash .\Palmos_Standalone_v0.1.1.exe` (PowerShell) με την τιμή `sha256:` δίπλα στο αρχείο στα Releases.
+Λήψη: από τα [Releases](../../releases). Το `Palmos_Standalone_v….exe` δεν είναι ακόμα ψηφιακά υπογεγραμμένο. Αν τα Windows πουν «Τα Windows προστάτευσαν τον υπολογιστή σας», πάτα **Περισσότερες πληροφορίες** και μετά **Εκτέλεση οπωσδήποτε**. Αν το μπλοκάρει ο **Έξυπνος έλεγχος εφαρμογών** των Windows 11, δεν υπάρχει εξαίρεση: χρησιμοποίησε το Palmos στο REAPER μέχρι να βγει υπογεγραμμένη έκδοση. Για να ελέγξεις ότι το αρχείο είναι αυτό που έφτιαξε το repository, σύγκρινε το `Get-FileHash .\Palmos_Standalone_v0.1.2.exe` (PowerShell) με την τιμή `sha256:` δίπλα στο αρχείο στα Releases.
 
 Η πολιτική ψηφιακής υπογραφής και το απόρρητο: [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md).
 

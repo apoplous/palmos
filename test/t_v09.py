@@ -1,0 +1,205 @@
+# Palmos v0.9.0: fine pitch (cents), metronome, MIDI OUT velocity up to 200%, bigger help with scrolling
+import eel, math
+SR = 22050
+CH = lambda c: 1000 + c*64
+fails = []
+def check(name, ok, info=''):
+    print(('PASS ' if ok else 'FAIL ') + name, info)
+    if not ok: fails.append(name)
+def near(a, b, e=1e-6): return abs(a - b) < e
+
+rt = eel.Runtime('../Palmos.jsfx', SR); rt.keyq = []; rt.run('init'); rt.run('slider'); rt.process(4, 256, play=False)
+M = rt.mem; g = rt.g
+for _ in range(2): rt.gfx_frame()
+ev = lambda s: rt.eval(s)
+
+# ---------------------------------------------------------------- fine pitch: storage and rounding
+ev('ce = cel(0, 1, 0); cset(ce, 1, 2.257); t1 = ce[C_PIT];')
+check('cset keeps cents (2.257 -> 2.26)', near(g['t1'], 2.26), g['t1'])
+ev('cset(ce, 1, -60); t2 = ce[C_PIT];')
+check('cset clamps to -48', near(g['t2'], -48))
+ev('my = 50; t3 = lane_value(1, 0, 100, 12);')
+check('drawing the pitch lane lands on semitones', g['t3'] == 0.0, g['t3'])
+ev('my = 31; t4 = lane_value(1, 0, 100, 12);')
+check('drawing lane value is a whole number', g['t4'] == round(g['t4']) and g['t4'] == 5.0, g['t4'])
+ev('cap = 8; t5 = lane_wunit(1); cap = 0; t6 = lane_wunit(1); t7 = lane_px(1);')
+check('Shift+wheel = 10 cents, wheel = 1 semitone, fine drag = 1 cent / px', near(g['t5'], 0.1) and near(g['t6'], 1) and near(g['t7'], 0.01))
+# text
+for v, want in ((3.25, '+3.25'), (-0.5, '-0.5'), (2, '+2'), (0, '0'), (-12, '-12'), (0.07, '+0.07'), (1.999, '+2')):
+    ev(f'pit_str({v});')
+    check(f'pit_str({v}) = {want}', rt.gets(rt.named_id('#pst')) == want, rt.gets(rt.named_id('#pst')))
+ev('fmtv(2, 1.5);'); check('knob text +1.5 st', rt.gets(rt.named_id('#kv')) == '+1.5 st', rt.gets(rt.named_id('#kv')))
+ev('fmtv(2, -3);'); check('knob text -3 st', rt.gets(rt.named_id('#kv')) == '-3 st', rt.gets(rt.named_id('#kv')))
+
+# key / scale snap keeps the cents (C minor, channel root C)
+ev('GLB[G_KEY] = 0; GLB[G_SCALE] = 2; p = chp(5); p[P_SNAP] = 1; p[P_ROOT] = 0; p[P_PITCH] = 0;')
+ev('scl_name = 0; t8 = snap_pit(5, 2.25); t9 = snap_pit(5, 1.3); t10 = snapg_pit(5, 1.3); t11 = snap_pit(5, 3);')
+ev('t12 = SCM[2];')
+mask = int(g['t12']); in_sc = lambda n: (mask >> (n % 12)) & 1
+exp9 = 0.3 if (not in_sc(1) and in_sc(0)) else (1.3 if in_sc(1) else 2.3)
+check('snap: in-scale note keeps its cents (2.25)', near(g['t8'], 2.25) if in_sc(2) else True, (g['t8'], bin(mask)))
+check('snap: out-of-scale note moves, cents stay', near(g['t9'], exp9, 1e-9) and near(g['t10'], exp9, 1e-9), (g['t9'], g['t10'], exp9))
+ev('p[P_SNAP] = 0; t13 = snap_pit(5, 1.3);')
+check('snap off: pitch unchanged', near(g['t13'], 1.3))
+
+# sampler: rate follows cents
+ev('memset(VB, 0, NV*VF); vhi = 0; c = 0; p = chp(0); p[P_MODE] = 0; p[P_PITCH] = 0;')
+ev('trig_smp(0, 0.8, 0, 0, 0, 0, 0, 0, 0, -1, -1); r0 = VB[V_RATE];')
+ev('memset(VB, 0, NV*VF); vhi = 0; trig_smp(0, 0.8, 0.5, 0, 0.5, 0, 0, 0, 0, -1, -1); r1 = VB[V_RATE];')
+check('sampler: +0.5 st plays 2^(0.5/12) faster', g['r0'] > 0 and near(g['r1']/g['r0'], 2**(0.5/12), 1e-6), (g['r0'], g['r1']))
+
+# MIDI out: notes mode rounds, pitch-bend mode sends the cents as bend
+ev('p = chp(1); p[P_MODE] = 1; p[P_MCH] = 2; p[P_MNOTE] = 60; p[P_PITCH] = 0; p[P_PBMODE] = 0; p[P_PBR] = 12; p[P_VOL] = 0.8; p[P_MCC] = 0; p[P_MPAN] = 0; mbn = 0; non = 0;')
+rt.midi_out = []
+ev('midi_note(1, 0, 0.5, 0.4, 0, 100, 0, 0); midi_flush();')
+on = [m for m in rt.midi_out if (m[2] & 0xF0) == 0x90]
+check('notes mode: +0.4 st rounds to the same note', on and on[0][3] == 60, rt.midi_out)
+rt.midi_out = []
+ev('notes_off_all(); midi_flush(); p[P_PBMODE] = 1; mbn = 0;')
+rt.midi_out = []
+ev('midi_note(1, 0, 0.5, 0.5, 0, 100, 0, 0); midi_flush();')
+pb = [m for m in rt.midi_out if (m[2] & 0xF0) == 0xE0]
+bend = pb[0][3] + pb[0][4]*128 if pb else -1
+check('pitch-bend mode: +0.5 st = bend 8533', bend == math.floor(8192 + 0.5/12*8192), (bend, rt.midi_out))
+
+# ---------------------------------------------------------------- velocity knob (MIDI OUT)
+ev('notes_off_all(); midi_flush(); p[P_PBMODE] = 0; mbn = 0;')
+for vol, vel, want in ((1.6, 0.5, 127), (1.2, 0.5, round(0.5*127*1.5)), (0.4, 0.8, round(0.8*127*0.5)), (0.8, 0.6, round(0.6*127))):
+    rt.midi_out = []
+    ev(f'notes_off_all(); midi_flush(); mbn = 0; p[P_VOL] = {vol};')
+    rt.midi_out = []
+    ev(f'midi_note(1, 0, {vel}, 0, 0, 100, 0, 0); midi_flush();')
+    on = [m for m in rt.midi_out if (m[2] & 0xF0) == 0x90]
+    check(f'VELOCITY {vol/0.8*100:.0f}%: {vel} -> {want}', on and on[0][4] == want, on)
+
+# ---------------------------------------------------------------- channel PITCH knob: fine drag and typing
+ev('GLB[G_SELCH] = 0; GLB[G_CHTAB] = 0; sel_sync = 1; p = chp(0); p[P_MODE] = 0; p[P_PITCH] = 0;')
+rt.gfx_frame()
+U = g['UIS']; KW = g['KW']
+bpy = g['gfx_h'] - g['BOTH'] - g['FOOT']
+kx = g['PADX'] + 8*U + 2*KW + KW/2; ky = bpy + 56*U + 15*U
+rt.gfx_frame(kx, ky, 0); rt.gfx_frame(kx, ky, 1)
+rt.gfx_frame(kx, ky - 10, 1); rt.gfx_frame(kx, ky - 10, 0)
+v_norm = M[CH(0) + 3]
+check('PITCH knob, normal drag: whole semitones', v_norm == round(v_norm) and v_norm >= 2, v_norm)
+ev('p[P_PITCH] = 0;')
+for _ in range(25): rt.gfx_frame(kx, ky, 0)     # past the double-click time
+rt.gfx_frame(kx, ky, 0); rt.gfx_frame(kx, ky, 9)
+rt.gfx_frame(kx, ky - 10, 9); rt.gfx_frame(kx, ky - 10, 0)
+v_fine = M[CH(0) + 3]
+check('PITCH knob, Shift+drag: cents', 0.05 < v_fine < 0.2 and abs(v_fine*100 - round(v_fine*100)) < 1e-6, v_fine)
+rt.gfx_frame(kx, ky, 0); rt.img.save('v09_pitch_knob.png')
+ev('p[P_PITCH] = 0; ed_begin(2103, 0, 0, 10, 10, p + P_PITCH, -24, 24, 1, 2); strcpy(#ed, "-0.35"); ed_commit();')
+check('typing -0.35 into PITCH keeps the cents', near(M[CH(0) + 3], -0.35), M[CH(0) + 3])
+ev('ed_begin(3202, 0, 0, 10, 10, cel(0, 1, 0) + C_PIT, -48, 48, 1, 2); strcpy(#ed, "7.5"); ed_commit();')
+ev('t14 = cel(0, 1, 0)[C_PIT];')
+check('typing 7.5 into a step PITCH box', near(g['t14'], 7.5), g['t14'])
+
+# graph label with key / scale snap shows the cents
+ev('GLB[G_KEY] = 0; GLB[G_SCALE] = 2; p = chp(5); p[P_SNAP] = 1; p[P_MODE] = 0; p[P_ROOT] = 0; p[P_PITCH] = 0; gtext(5, 1, 0.25);')
+check('graph label: note name + cents', rt.gets(rt.named_id('#lv')) in ('C +25c', 'C3 +25c', 'C4 +25c') or rt.gets(rt.named_id('#lv')).endswith('+25c'), rt.gets(rt.named_id('#lv')))
+ev('p[P_SNAP] = 0;')
+
+# ---------------------------------------------------------------- metronome
+rt2 = eel.Runtime('../Palmos.jsfx', SR); rt2.keyq = []; rt2.run('init'); rt2.run('slider'); rt2.process(4, 256, play=False)
+M2 = rt2.mem
+for c in range(int(M2[0])): M2[CH(c) + 12] = 1            # every channel muted: only the clicks are heard
+rt2.g['rv_tail'] = 0; rt2.g['dl_tail'] = 0
+out = rt2.process(int(1.1*SR/256) + 1, 256, tempo=120.0, play=True)
+silent = max(abs(l) for l, r in out)
+check('MET off: silence', silent < 0.002, silent)
+M2[43] = 1
+out = rt2.process(int(1.6*SR/256) + 1, 256, tempo=120.0, play=True)
+L = [l for l, r in out]
+onsets = [i for i in range(len(L)) if abs(L[i]) > 0.02 and all(abs(x) < 0.005 for x in L[max(0, i - 200):i])]
+check('MET on: a click on every beat (0, 0.5 s, 1.0 s, 1.5 s)', [round(i/SR, 3) for i in onsets] == [0.0, 0.5, 1.0, 1.5] or
+      [round(i/SR, 2) for i in onsets] == [0.0, 0.5, 1.0, 1.5], [round(i/SR, 4) for i in onsets])
+def peak(i): return max(abs(x) for x in L[i:i + 400])
+def zc(i): return sum(1 for k in range(i, i + 400) if L[k] <= 0 < L[k + 1] or L[k] >= 0 > L[k + 1])
+if len(onsets) >= 2:
+    check('first beat of the bar louder and higher', peak(onsets[0]) > peak(onsets[1])*1.3 and zc(onsets[0]) > zc(onsets[1])*1.3,
+          (peak(onsets[0]), peak(onsets[1]), zc(onsets[0]), zc(onsets[1])))
+    check('click is short (gone after 0.25 s)', max(abs(x) for x in L[onsets[1] + int(0.25*SR):onsets[1] + int(0.45*SR)]) < 0.002)
+M2[43] = 0
+# 3/4: accent every 3 beats; 6/8: click on every eighth
+M2[1] = 1; M2[2] = 3; M2[3] = 4; M2[43] = 1
+out = rt2.process(int(2.1*SR/256) + 1, 256, tempo=120.0, play=True, start_qn=0.0)
+L = [l for l, r in out]
+onsets = [i for i in range(len(L)) if abs(L[i]) > 0.02 and all(abs(x) < 0.005 for x in L[max(0, i - 200):i])]
+acc = [peak(i) > 0.3 for i in onsets]
+check('3/4: accent on beats 1 and 4', acc[:5] == [True, False, False, True, False], (acc, [round(i/SR, 3) for i in onsets]))
+M2[43] = 0
+out = rt2.process(20, 256, tempo=120.0, play=True)
+check('MET off again: silence', max(abs(l) for l, r in out) < 0.002)
+
+# MET is saved with the project but is not an undo step
+check('MET is a view setting for undo', rt.mem[762300 + 43] == 1)
+ev('GLB[G_MET] = 1;'); data = rt.serialize_write()
+rt3 = eel.Runtime('../Palmos.jsfx', SR); rt3.run('init'); rt3.serialize_read(data)
+check('MET saved with the project', rt3.mem[43] == 1)
+ev('GLB[G_MET] = 0;')
+
+# MET button
+rt.gfx_frame()
+hy = g['TOPH'] + 8*U if 'TOPH' in g else 62
+found = None
+for yy in range(40, 110, 2):
+    for xx in range(500, 900, 4):
+        rt.gfx_frame(xx, yy)
+        if rt.gets(rt.named_id('#hint')).startswith('MET:'):
+            found = (xx, yy); break
+    if found: break
+check('MET button with tooltip', found is not None, found)
+if found:
+    rt.gfx_frame(found[0], found[1], 1); rt.gfx_frame(found[0], found[1], 0)
+    check('click MET: on', M[43] == 1)
+    rt.gfx_frame(found[0], found[1]); rt.img.save('v09_met.png')
+    for _ in range(25): rt.gfx_frame(found[0], found[1], 0)
+    rt.gfx_frame(found[0], found[1], 1); rt.gfx_frame(found[0], found[1], 0)
+    check('click MET again: off', M[43] == 0)
+# the header buttons do not overlap EXPORT
+for xx in range(found[0] if found else 700, (found[0] if found else 700) + 60, 2):
+    rt.gfx_frame(xx, found[1] if found else 70)
+    h = rt.gets(rt.named_id('#hint'))
+    if h.startswith('EXPORT'):
+        gap_ok = xx - (found[0] if found else 0) > 16
+        check('EXPORT starts after MET', gap_ok, xx); break
+
+# ---------------------------------------------------------------- help: bigger text, scrolling
+ev('help_open = 1; help_page = 2; help_scroll = 0;'); rt.gfx_frame(550, 400)
+n = g['help_n']; rt.img.save('v09_help2.png')
+ev('help_page = 3; help_scroll = 0;'); rt.gfx_frame(550, 400); rt.img.save('v09_help3_top.png')
+check('help: a long page fits the normal window without scrolling', g['help_n'] <= 27, g['help_n'])
+# smaller window: the page scrolls
+big = rt.gfx_size; rt.gfx_size = (900, 560)
+ev('help_page = 3; help_scroll = 0;'); rt.gfx_frame(450, 280)
+n3 = g['help_n']
+rt.gfx_frame(450, 280, 0, -1); rt.gfx_frame(450, 280, 0, -1)
+s1 = g['help_scroll']
+rt.img.save('v09_help3_small_scrolled.png')
+check('help: wheel scrolls a long page', s1 == 6, (s1, n3))
+rt.keyq = [30064]; rt.gfx_frame(450, 280)
+check('help: arrow up scrolls back', g['help_scroll'] == s1 - 1, g['help_scroll'])
+for _ in range(40): rt.gfx_frame(450, 280, 0, -1)
+end = g['help_scroll']
+rt.img.save('v09_help3_small_end.png')
+check('help: scroll stops at the end', 0 < end < n3, (end, n3))
+rt.gfx_size = big
+ev('help_page = 0; help_scroll = 0;'); rt.gfx_frame(550, 400); rt.img.save('v09_help0.png')
+ev('help_page = 6; help_scroll = 0;'); rt.gfx_frame(550, 400); rt.img.save('v09_help6.png')
+ev('help_open = 0;')
+
+# small window: help still fits and scrolls
+rt.gfx_size = getattr(rt, 'gfx_size', None)
+
+# ---------------------------------------------------------------- LMAP no longer overwrites the undo cell template
+ev('memset(LMAP, 1, MAXCH + 1); t20 = 0; i = 0; loop(MAXSUB, (UDCE[i*CEF + C_ON] != 1 || UDCE[i*CEF + C_VEL] != 0.8) ? ( t20 += 1; ); i += 1; ); memset(LMAP, 0, MAXCH + 1);')
+check('library map does not touch the undo cell template', g['t20'] == 0, g['t20'])
+
+# ---------------------------------------------------------------- version
+ev('strcpy(#vv, "");')
+src = open('../Palmos.jsfx').read()
+check('desc says v0.9.0', src.startswith('desc:Palmos Step Sequencer v0.9.0'))
+check('no other version left', '0.8.1' not in src)
+
+print('FAILS:', fails if fails else 'none')

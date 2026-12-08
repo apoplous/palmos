@@ -8,11 +8,11 @@ A step sequencer and sampler for REAPER (JSFX), built for trap beats. It works l
 
 Palmos is designed, directed and tested by apoplous, and written with the help of AI.
 
-Current version: **v0.8.1** · [apoplous.tech](https://apoplous.tech) · free software (GPL-3.0-or-later)
+Current version: **v0.9.0** · [apoplous.tech](https://apoplous.tech) · free software (GPL-3.0-or-later)
 
 ## Download and install
 
-**Direct downloads (v0.8.1):** [Palmos_v0.8.1.jsfx](https://github.com/apoplous/palmos/releases/download/palmos-0.8.1-standalone-0.1.1/Palmos_v0.8.1.jsfx) · [Palmos_Helper_v0.4.0.lua](https://github.com/apoplous/palmos/releases/download/palmos-0.8.1-standalone-0.1.1/Palmos_Helper_v0.4.0.lua) (optional) · [Palmos_Standalone_v0.1.1.exe](https://github.com/apoplous/palmos/releases/download/palmos-0.8.1-standalone-0.1.1/Palmos_Standalone_v0.1.1.exe) (Windows, runs without REAPER, see [standalone/](standalone/)) · older versions: [Releases](../../releases)
+**Direct downloads (v0.9.0):** [Palmos_v0.9.0.jsfx](https://github.com/apoplous/palmos/releases/download/palmos-0.9.0-standalone-0.1.2/Palmos_v0.9.0.jsfx) · [Palmos_Helper_v0.4.0.lua](https://github.com/apoplous/palmos/releases/download/palmos-0.9.0-standalone-0.1.2/Palmos_Helper_v0.4.0.lua) (optional) · [Palmos_Standalone_v0.1.2.exe](https://github.com/apoplous/palmos/releases/download/palmos-0.9.0-standalone-0.1.2/Palmos_Standalone_v0.1.2.exe) (Windows, runs without REAPER, see [standalone/](standalone/)) · older versions: [Releases](../../releases)
 
 ### In REAPER with ReaPack (recommended: one-click install and updates)
 
@@ -43,7 +43,7 @@ The exe is not code-signed yet (see [Code signing policy](#code-signing-policy))
 To check that your download is the file built by this repository, compare its SHA-256 with the `sha256:` value shown next to the file on the Releases page. In PowerShell:
 
 ```powershell
-Get-FileHash .\Palmos_Standalone_v0.1.1.exe -Algorithm SHA256
+Get-FileHash .\Palmos_Standalone_v0.1.2.exe -Algorithm SHA256
 ```
 
 ## Files
@@ -57,7 +57,7 @@ Get-FileHash .\Palmos_Standalone_v0.1.1.exe -Algorithm SHA256
 | `media/` | Screenshots and audio examples |
 | `standalone/` | Palmos Standalone: a portable Windows program that runs Palmos without REAPER |
 
-Released files carry the version in their name (e.g. `Palmos_v0.8.1.jsfx`). In this repository the file names stay the same and each version is its own commit.
+Released files carry the version in their name (e.g. `Palmos_v0.9.0.jsfx`). In this repository the file names stay the same and each version is its own commit.
 
 ## Features
 
@@ -67,6 +67,7 @@ Released files carry the version in their name (e.g. `Palmos_v0.8.1.jsfx`). In t
 - Per channel: 6-band EQ, drive, compressor with sidechain, humanize. Shared plate reverb and delay.
 - Patterns A–H, song mode, fills, grooves, polymeter.
 - RANDOM BEAT, factory patterns and your own pattern library.
+- Fine tuning in cents, a metronome, recording from a MIDI keyboard (overdub on every loop).
 - Undo / redo, MIDI export to the timeline, built-in help and tooltips.
 
 ## Tests
@@ -85,6 +86,7 @@ python3 t_v08_undo.py
 
 | Version | Added |
 |---|---|
+| v0.9.0 | Fine pitch in cents (Shift / Ctrl + drag on pitch bars, step PITCH boxes and the PITCH knob, or type e.g. 0.35), metronome (MET), larger user guide that scrolls, MIDI OUT VELOCITY up to 200% and in MIDI export |
 | v0.8.1 | In Palmos Standalone: tempo and meter are always Palmos' own (no PROJECT / OWN switches). No change in REAPER |
 | v0.8.0 | Undo / redo, factory patterns and pattern library, 20 built-in sounds, Palmos_Helper (replaces Palmos_MIDI_Export). Fix: the built-in 808s play C |
 | v0.7.0 | Song mode, FILL, grooves, key / scale lock, round robin, per-step decay / start |

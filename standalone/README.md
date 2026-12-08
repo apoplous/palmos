@@ -17,13 +17,13 @@ A portable Windows program (one `.exe`, no installer) that runs Palmos without R
 
 Settings and the pattern library are kept next to the `.exe` (portable).
 
-## The program (v0.1.1)
+## The program (v0.1.2)
 
 - **Top bar:** FILE menu (new, open, save, export audio), PLAY / STOP (also the space bar), position, level meter, audio device and buffer size, MIDI input.
 - **Tempo and meter** are set in Palmos (TEMPO / METER). In the standalone Palmos has no PROJECT / OWN switches: the host sets `gmem[7] = 1` and Palmos keeps its own tempo and meter (projects from 0.1.0 take over their saved tempo once).
 - **Below:** Palmos itself, filling the window (UI SIZE: Auto scales it).
 - **Projects:** `.palmos` files (Palmos state + tempo + meter). The last project opens at start; a `.palmos` file can be dropped on the window or given on the command line.
-- **Export audio:** pattern × N or the song, tail in seconds, stems (one file per Palmos output), 44.1 / 48 / 96 kHz, 16 / 24-bit. Renders offline (about 17× real time), in the background.
+- **Export audio:** pattern × N or the song, tail in seconds, stems (one file per Palmos output), 44.1 / 48 / 96 kHz, 16 / 24-bit. Renders offline (about 17× real time), in the background. Palmos' metronome (MET) is never in the exported file.
 - **Export MIDI:** the EXPORT button inside Palmos now writes a `.mid` file (one track, or one track per channel).
 - **Pattern library:** `PalmosLibrary.txt` next to the exe (same format as Palmos_Helper's library file, so it can be copied between REAPER and the standalone).
 - **Portable:** `Palmos.ini` and the library are kept next to `Palmos.exe`; if that folder is read-only, in `%APPDATA%\Palmos`.

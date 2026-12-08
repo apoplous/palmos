@@ -226,6 +226,23 @@ int main(int argc, char **argv)
     len = wav_seconds(work + "/pattern while song.wav", nullptr, &peak);
     check("pattern export with song mode on renders only the current pattern (B, empty)", ok && std::fabs(len - (4 * 60.0 / 140.0 + 0.5)) < 0.01 && peak < 1e-4,
           std::to_string(len) + " s, peak " + std::to_string(peak));
+    // metronome (Palmos 0.9): heard while playing, never in an exported file
+    {
+        frame(e, 750, 73); click(e, 750, 73); run(e, 2);
+        bool met_on = ysfx_read_vmem_single(e.fx(), 43) == 1;
+        // pattern B is still the current one and empty: an export with the metronome on stays silent
+        ok = e.render(ro, work + "/pattern with met.wav", nullptr, err);
+        wav_seconds(work + "/pattern with met.wav", nullptr, &peak);
+        check("MET on: an export of the empty pattern is still silent (no clicks in files)", met_on && ok && peak < 1e-4, "peak " + std::to_string(peak));
+        e.play();
+        std::vector<float> a(512), b(512);
+        double mpk = 0;
+        for (int i = 0; i < 120; ++i) { e.process(a.data(), b.data(), 512); for (float v : a) mpk = std::max(mpk, (double)std::fabs(v)); }
+        e.stop();
+        check("  while playing the clicks are heard", mpk > 0.1, "peak " + std::to_string(mpk));
+        click(e, 750, 73); run(e, 2);
+        check("  MET off again", ysfx_read_vmem_single(e.fx(), 43) == 0);
+    }
     // (last: these engines share gmem with the one above)
     // a project from Palmos Standalone 0.1.0 (Palmos following the host): tempo and meter are taken over once
     {

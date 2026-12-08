@@ -19,7 +19,7 @@ namespace palmos {
 
 // Palmos memory layout (Palmos.jsfx, @init) used by the host
 namespace pm {
-const unsigned GLB = 0, G_PAT = 19, G_BARS = 5, G_SONG = 37, G_SONGN = 38;
+const unsigned GLB = 0, G_PAT = 19, G_BARS = 5, G_SONG = 37, G_SONGN = 38, G_MET = 43;
 const unsigned PATB = 3880, SONG = 761880, MAXST = 128;
 // gmem protocol (Palmos_Helper.lua)
 const unsigned GM_REQ = 0, GM_MODE = 1, GM_LEN = 2, GM_NEV = 3, GM_NCH = 4, GM_BEAT = 5, GM_ACK = 6, GM_STANDALONE = 7;
@@ -531,6 +531,11 @@ bool Engine::render(const RenderOptions &opt, const std::string &path, std::func
     if (!song && st->data_size >= 4 * (1 + 48)) {
         float zero = 0.f;
         std::memcpy(st->data + 4 * (1 + pm::G_SONG), &zero, 4);
+    }
+    // the metronome (Palmos 0.9, global 43) is never part of an exported file
+    if (st->data_size >= 4 * (1 + 48)) {
+        float zero = 0.f;
+        std::memcpy(st->data + 4 * (1 + pm::G_MET), &zero, 4);
     }
     bool ok = ysfx_load_state(ofx, st);
     ysfx_state_free(st);

@@ -1,8 +1,8 @@
-desc:Palmos Step Sequencer v0.8.1 [apoplous]
+desc:Palmos Step Sequencer v0.9.0 [apoplous]
 //tags: sequencer drum machine sampler midi trap rolls tuplets
 //author: apoplous.tech
 //
-// Palmos v0.8.1 - step sequencer + sampler for REAPER
+// Palmos v0.9.0 - step sequencer + sampler for REAPER
 // Channel rack with per-channel sampler or MIDI out, any meter, tuplets (span + split),
 // rolls with per-hit velocity / pitch / filter-cutoff lanes, glide, choke groups, multi-out,
 // per-channel EQ / drive / compressor (sidechain) / humanize, shared plate reverb + tempo delay,
@@ -62,7 +62,7 @@ G_TMODE = 12; G_BPM = 13; G_LPAN = 14; G_ZOOM = 15;
 G_UISZ = 16; G_GRAPH = 17; G_GLANE = 18; G_PAT = 19; G_INBASE = 20; G_REC = 21; G_MIN = 22; G_TIPSOFF = 23;
 G_CHTAB = 24; G_RVSIZE = 25; G_RVDEC = 26; G_RVTONE = 27; G_RVPRE = 28; G_RVLVL = 29;
 G_DLDIV = 30; G_DLFB = 31; G_DLTONE = 32; G_DLPP = 33; G_DLLVL = 34; G_DL2RV = 35; G_RNDDEN = 36;
-G_SONG = 37; G_SONGN = 38; G_SONGV = 39; G_KEY = 40; G_SCALE = 41; G_GROOVE = 42;
+G_SONG = 37; G_SONGN = 38; G_SONGV = 39; G_KEY = 40; G_SCALE = 41; G_GROOVE = 42; G_MET = 43;
 
 CHPB = 1000; CHS = 64; NCHSER = 51;   // channel params
 P_MODE = 0; P_VOL = 1; P_PAN = 2; P_PITCH = 3; P_FTYPE = 4; P_CUT = 5; P_RES = 6;
@@ -141,9 +141,11 @@ HMAX = 60; HIA = 762100; HIS = 762200; UMASK = 762300; TMPU = 762400; UDST = 762
 UNDS = 68000000; UNDR0 = 72000000; UNDR1 = 99800000;
 // pattern library: 24 slots kept in the project; mirrored in gmem for the helper script, which saves them to disk
 // slot: 0 used, 1 time stamp, 2 data length, 3..34 name, 35.. data
-NLIB = 24; LIBSZ = 30000; LIBH = 35; LIBB = 50000000; GLIB = 300000; LMAP = 762520; lib_last = 0;
+NLIB = 24; LIBSZ = 30000; LIBH = 35; LIBB = 50000000; GLIB = 300000; LMAP = 762600; lib_last = 0;   // (LMAP was 762520, inside UDCE)
+// metronome clicks of the current block: (offset, accent) pairs
+METQ = 762700;
 memset(UMASK, 0, 48); UMASK[G_SELCH] = 1; UMASK[G_SELST] = 1; UMASK[G_INIT] = 1; UMASK[G_BARS] = 1; UMASK[G_ZOOM] = 1; UMASK[G_UISZ] = 1;
-UMASK[G_GRAPH] = 1; UMASK[G_GLANE] = 1; UMASK[G_PAT] = 1; UMASK[G_MIN] = 1; UMASK[G_REC] = 1; UMASK[G_TIPSOFF] = 1; UMASK[G_CHTAB] = 1; UMASK[G_SONGV] = 1;
+UMASK[G_GRAPH] = 1; UMASK[G_GLANE] = 1; UMASK[G_PAT] = 1; UMASK[G_MIN] = 1; UMASK[G_REC] = 1; UMASK[G_TIPSOFF] = 1; UMASK[G_CHTAB] = 1; UMASK[G_SONGV] = 1; UMASK[G_MET] = 1;
 // an empty step, to clear steps without the shared step functions
 UDST[F_ON] = 0; UDST[F_N] = 1; UDST[F_SPAN] = 1; UDST[F_NUDGE] = 0; UDST[F_GATE] = 1; UDST[F_PROB] = 1; UDST[F_GLIDE] = 0; UDST[F_SHAPE] = 0;
 UDST[F_SLIDE] = 0; UDST[F_COND] = 0; UDST[F_CURVE] = 0; UDST[11] = 0;
@@ -487,7 +489,7 @@ function snap_pit(c, pit) local(p, sc, base, n, d, best, key, mask) (
       in_scale(n - d, key, mask) ? ( best = n - d; ) : ( in_scale(n + d, key, mask) ? ( best = n + d; ); );
       d += 1;
     );
-    (best < -999 ? pit : best - base);
+    (best < -999 ? pit : best - base + (pit - floor(pit + 0.5)));
   );
 );
 // UI-thread copies
@@ -503,7 +505,7 @@ function snapg_pit(c, pit) local(p, sc, base, n, d, best, key, mask) (
       in_scaleg(n - d, key, mask) ? ( best = n - d; ) : ( in_scaleg(n + d, key, mask) ? ( best = n + d; ); );
       d += 1;
     );
-    (best < -999 ? pit : best - base);
+    (best < -999 ? pit : best - base + (pit - floor(pit + 0.5)));
   );
 );
 
@@ -791,7 +793,7 @@ function ex_pattern(t0, seg, plen) local(c, p, eb, n, i, e, t, rep, loopq, st, c
             ce = cel(c, e[1], e[2]);
             pt = snap_pit(c, ce[C_PIT]);
             note = clamp(floor(p[P_MNOTE] + p[P_PITCH] + (p[P_PBMODE] ? 0 : pt) + 0.5), 0, 127);
-            vel = clamp(floor(ce[C_VEL]*grv_vel(c, e[1])*127 + 0.5), 1, 127);
+            vel = clamp(floor(ce[C_VEL]*grv_vel(c, e[1])*127*(p[P_MODE] == 1 ? min(2, p[P_VOL]/0.8) : 1) + 0.5), 1, 127);
             len = max(0.01, e[3]*st[F_GATE]);
             (st[F_SLIDE] && e[2] == 0 && lastn >= 0) ? (
               j = EXG + lastn*8;
@@ -1485,7 +1487,7 @@ function drop_offs(ch, off) local(i, e, last) (
 function midi_note(c, off, vel, pit, coff, durs, cpan, slide) local(p, rt, ch, v, note, b, ccv, d, tot, held, pb, skip) (
   p = chp(c);
   ch = clamp(floor(p[P_MCH]), 1, 16) - 1;
-  v = clamp(floor(vel*127*min(1.25, p[P_VOL]/0.8) + 0.5), 1, 127);
+  v = clamp(floor(vel*127*min(2, p[P_VOL]/0.8) + 0.5), 1, 127);
   skip = 0;
   pb = PBR + ch*4;
   p[P_PBMODE] ? (
@@ -2368,6 +2370,7 @@ while (i < non) (
 
 pat_req >= 0 ? ( pat_switch(pat_req); pat_req = -1; dirty ? ( dirty = 0; compile_all(); ); );
 
+met_n = 0; met_i = 0; met_s = 0;
 playing ? (
   qa = (GLB[G_TMODE] ? play_position*eff_tempo/60 : beat_position);
   abs(qa - last_qb) < 0.0005 ? ( qa = last_qb; );
@@ -2392,6 +2395,17 @@ playing ? (
     c = 0; loop(GLB[G_NCH], sched_ch(c, qa, blkqn, 0); c += 1; );
   );
   last_qb = qb;
+  // metronome: a click on every beat (1/den note), the first beat of the bar higher and louder
+  GLB[G_MET] ? (
+    met_bq = 4/max(1, cur_den);
+    met_k = floor((qa - 0.0000001)/met_bq) + 1;
+    while (met_k*met_bq < qb - 0.0000001 && met_n < 8) (
+      METQ[met_n*2] = clamp(floor((met_k*met_bq - qa)/blkqn*samplesblock + 0.5), 0, samplesblock - 1);
+      METQ[met_n*2 + 1] = ((met_k % max(1, floor(cur_num))) == 0);
+      met_n += 1; met_k += 1;
+    );
+    met_dk = exp(-1/(0.02*srate));
+  );
 ) : (
   was_playing ? ( notes_off_all(); );
   last_qb = -1000;
@@ -2629,6 +2643,20 @@ rv_tail > 0 ? (
 spl0 *= mg; spl1 *= mg; spl2 *= mg; spl3 *= mg; spl4 *= mg; spl5 *= mg; spl6 *= mg; spl7 *= mg;
 spl8 *= mg; spl9 *= mg; spl10 *= mg; spl11 *= mg; spl12 *= mg; spl13 *= mg; spl14 *= mg; spl15 *= mg;
 
+// ---- metronome (pins 1/2, not affected by MASTER)
+(met_i < met_n && METQ[met_i*2] <= met_s) ? (
+  met_acc = METQ[met_i*2 + 1];
+  met_env = 1; met_ph = 0;
+  met_w = 2*$pi*(met_acc ? 1760 : 1100)/srate; met_amp = (met_acc ? 0.35 : 0.22);
+  met_i += 1;
+);
+met_env > 0.0005 ? (
+  met_x = sin(met_ph)*met_env*met_amp;
+  met_ph += met_w; met_env *= met_dk;
+  spl0 += met_x; spl1 += met_x;
+);
+met_s += 1;
+
 @serialize
 ser_ver = 7;
 file_var(0, ser_ver);
@@ -2750,6 +2778,10 @@ gfx_setfont(3, "Arial", 18*UIS, 'b');
 gfx_setfont(4, "Arial", 11*UIS);
 gfx_setfont(5, "Arial", 13*UIS, 'b');
 gfx_setfont(6, "Arial", 10*UIS, 'b');
+// the user guide never gets smaller than 100% (it scrolls instead), so it stays readable in a small window
+HUS = max(UIS, RET);
+gfx_setfont(7, "Arial", 15*HUS);
+gfx_setfont(8, "Arial", 17*HUS, 'b');
 
 PADX = 12*UIS; TOPH = 54*UIS; RUL = 16*UIS; ROWH = 28*UIS; ROWG = 4*UIS; ROWS = ROWH + ROWG;
 NAMEW = 252*UIS; BOTH = 290*UIS; FOOT = 24*UIS; KW = 62*UIS; KH = 52*UIS; GRH = 88*UIS;
@@ -2986,12 +3018,20 @@ function dl_name(v) local(i) (
               (i == 7 ? "1/8D" : (i == 8 ? "1/4" : (i == 9 ? "1/2T" : (i == 10 ? "1/4D" : (i == 11 ? "1/2" : (i == 12 ? "1/2D" : "1 bar"))))))))))))));
 );
 
+// pitch in semitones as text: +3, -2, +0.5, +3.25
+function pit_str(v) local(a) (
+  a = floor(abs(v)*100 + 0.5);
+  (a % 100) == 0 ? ( sprintf(#pst, "%s%d", (v > 0.004 ? "+" : (v < -0.004 ? "-" : "")), floor(a/100)); ) : (
+    (a % 10) == 0 ? ( sprintf(#pst, "%s%.1f", (v > 0 ? "+" : "-"), a/100); ) : ( sprintf(#pst, "%s%.2f", (v > 0 ? "+" : "-"), a/100); );
+  );
+  #pst;
+);
 function fmtv(t, v) local(hz, ms) (
   strcpy(#kv, "");
   t == 0 ? ( sprintf(#kv, "%d%%", floor(v*100 + 0.5)); );
   t == 1 ? ( v < -0.005 ? ( sprintf(#kv, "L%d", floor(-v*100 + 0.5)); ) : (
              v > 0.005 ? ( sprintf(#kv, "R%d", floor(v*100 + 0.5)); ) : ( strcpy(#kv, "C"); ); ); );
-  t == 2 ? ( v >= 0.5 ? ( sprintf(#kv, "+%d st", floor(v + 0.5)); ) : ( sprintf(#kv, "%d st", floor(v + 0.5)); ); );
+  t == 2 ? ( sprintf(#kv, "%s st", pit_str(v)); );
   t == 3 ? ( hz = 20*(1000^v); hz >= 1000 ? ( sprintf(#kv, "%.1f kHz", hz/1000); ) : ( sprintf(#kv, "%d Hz", floor(hz)); ); );
   t == 4 ? ( sprintf(#kv, "%d ms", floor(v*v*200 + 0.5)); );
   t == 5 ? ( v >= 0.999 ? ( strcpy(#kv, "full"); ) : (
@@ -3107,7 +3147,7 @@ function text_to_val(fmt, s) local(v, ch, r, i) (
 );
 
 function ed_begin(id, x, y, w, h, addr, lo, hi, st, fmt) (
-  ed_id = id; ed_addr = addr; ed_lo = lo; ed_hi = hi; ed_st = st; ed_fmt = fmt;
+  ed_id = id; ed_addr = addr; ed_lo = lo; ed_hi = hi; ed_st = (fmt == 2 ? 0.01 : st); ed_fmt = fmt;
   ed_x = x; ed_y = y; ed_w = w; ed_h = h; ed_fresh = 1;
   fmt == 30 ? ( sprintf(#ed, "%d/%d", cur_num, cur_den); ) : ( fmtv(fmt, addr[0]); strcpy(#ed, #kv); );
   drag = 0;
@@ -3218,7 +3258,7 @@ function seg(id, x, y, w, h, addr, n, l0, l1, l2, l3) local(i, bw, bx, on, hv, l
   ch;
 );
 
-function vbox(id, x, y, w, h, addr, lo, hi, st, fmt) local(hv, v, d, ch) (
+function vbox(id, x, y, w, h, addr, lo, hi, st, fmt) local(hv, v, d, ch, est) (
   hv = inr(x, y, w, h); ch = 0;
   ed_done_id == id ? ( ed_done_id = 0; ch = 1; );
   (hv && lclick) ? (
@@ -3226,10 +3266,11 @@ function vbox(id, x, y, w, h, addr, lo, hi, st, fmt) local(hv, v, d, ch) (
     dbl_check(id) ? ( ed_begin(id, x, y, w, h, addr, lo, hi, st, fmt); ) : ( drag = id; drag_y = my; drag_v = addr[0]; );
   );
   drag == id ? (
-    d = (drag_y - my)/(140*UIS)*(hi - lo)*((cap & 12) ? 0.15 : 1);
+    d = (drag_y - my)/(140*UIS)*(hi - lo)*((cap & 12) ? (fmt == 2 ? 0.03 : 0.15) : 1);
     drag_y = my;
     drag_v = clamp(drag_v + d, lo, hi);
-    v = (st > 0 ? floor(drag_v/st + 0.5)*st : drag_v);
+    est = (((cap & 12) && fmt == 2) ? 0.01 : st);
+    v = (est > 0 ? floor(drag_v/est + 0.5)*est : drag_v);
     v != addr[0] ? ( addr[0] = v; ch = 1; );
   );
   (hv && wheel != 0 && drag == 0) ? (
@@ -3278,7 +3319,7 @@ function arc(cx, cy, r, a0, a1) local(n, i, t0, t1) (
   );
 );
 
-function knob_core(id, cx, cy, r, hx, hy, hw, hh, addr, lo, hi, def, st) local(hv, d, v, ch) (
+function knob_core(id, cx, cy, r, hx, hy, hw, hh, addr, lo, hi, def, st) local(hv, d, v, ch, est) (
   ch = 0;
   hv = inr(hx, hy, hw, hh);
   (hv && lclick) ? (
@@ -3286,10 +3327,11 @@ function knob_core(id, cx, cy, r, hx, hy, hw, hh, addr, lo, hi, def, st) local(h
     dbl_check(id) ? ( addr[0] = def; ch = 1; ) : ( drag = id; drag_y = my; drag_v = addr[0]; );
   );
   drag == id ? (
-    d = (drag_y - my)/(180*UIS)*(hi - lo)*((cap & 12) ? 0.12 : 1);
+    d = (drag_y - my)/(180*UIS)*(hi - lo)*((cap & 12) ? (fine_st > 0 ? 0.04 : 0.12) : 1);
     drag_y = my;
     drag_v = clamp(drag_v + d, lo, hi);
-    v = (st > 0 ? floor(drag_v/st + 0.5)*st : drag_v);
+    est = (((cap & 12) && fine_st > 0) ? fine_st : st);
+    v = (est > 0 ? floor(drag_v/est + 0.5)*est : drag_v);
     v != addr[0] ? ( addr[0] = v; ch = 1; );
   );
   (hv && wheel != 0 && drag == 0) ? (
@@ -3327,7 +3369,9 @@ function knob_draw(cx, cy, r, addr, lo, hi, hot, thick) local(u, a0, au, ac, th,
 
 function knob(id, x, y, addr, lo, hi, def, st, label, fmt) local(cx, cy, r, ch) (
   cx = x + KW/2; cy = y + 15*UIS; r = 12*UIS;
+  fine_st = (fmt == 2 ? 0.01 : 0);
   ch = knob_core(id, cx, cy, r, x, y, KW, KH, addr, lo, hi, def, st);
+  fine_st = 0;
   ed_done_id == id ? ( ed_done_id = 0; ch = 1; );
   (inr(x, y, KW, KH) && rclick) ? ( rclick = 0; ed_begin(id, x + 2*UIS, y + 30*UIS, KW - 4*UIS, 16*UIS, addr, lo, hi, st, fmt); );
   knob_draw(cx, cy, r, addr, lo, hi, knob_hover, 3);
@@ -3366,20 +3410,23 @@ function cget(ce, lane) (
 );
 function cset(ce, lane, v) (
   lane == 0 ? ( ce[C_VEL] = clamp(v, 0.02, 1); );
-  lane == 1 ? ( ce[C_PIT] = clamp(floor(v + 0.5), -48, 48); );
+  lane == 1 ? ( ce[C_PIT] = clamp(floor(v*100 + 0.5)/100, -48, 48); );
   lane == 2 ? ( ce[C_CUT] = clamp(floor(v*10 + 0.5)/10, -10, 10); );
   lane == 3 ? ( ce[C_PAN] = clamp(floor(v*100 + 0.5)/100, -1, 1); );
 );
 function lane_def(lane) ( (lane == 0 ? 0.8 : (lane >= 4 ? -1 : 0)); );
 function lane_unit(lane) ( (lane == 0 ? 1/127 : (lane == 1 ? 1 : (lane == 2 ? 0.1 : (lane == 3 ? 0.02 : 0.01)))); );
-function lane_px(lane) ( (lane == 0 ? 1/(127*2) : (lane == 1 ? 1/10 : (lane == 2 ? 0.02 : (lane == 3 ? 0.005 : 0.004)))); );
+function lane_px(lane) ( (lane == 0 ? 1/(127*2) : (lane == 1 ? 1/100 : (lane == 2 ? 0.02 : (lane == 3 ? 0.005 : 0.004)))); );
 function lane_value(lane, ly, lh, scl) local(u) (
   u = clamp((my - ly)/lh, 0, 1);
-  ((lane == 0 || lane >= 4) ? 1 - u : (0.5 - u)*2*scl);
+  // pitch: drawing lands on whole semitones (Shift / Ctrl + drag: cents)
+  ((lane == 0 || lane >= 4) ? 1 - u : (lane == 1 ? floor((0.5 - u)*2*scl + 0.5) : (0.5 - u)*2*scl));
 );
+// wheel: one step; Shift / Ctrl + wheel on PITCH: 10 cents
+function lane_wunit(lane) ( ((lane == 1 && (cap & 12)) ? 0.1 : lane_unit(lane)); );
 function lane_text(lane, vv) (
   lane == 0 ? ( sprintf(#lv, "%d", floor(vv*127 + 0.5)); );
-  lane == 1 ? ( vv > 0 ? ( sprintf(#lv, "+%d", vv); ) : ( sprintf(#lv, "%d", vv); ); );
+  lane == 1 ? ( strcpy(#lv, pit_str(vv)); );
   lane == 2 ? ( vv > 0 ? ( sprintf(#lv, "+%.1f", vv); ) : ( sprintf(#lv, "%.1f", vv); ); );
   lane == 3 ? ( fmtv(1, vv); strcpy(#lv, #kv); );
   #lv;
@@ -3405,7 +3452,9 @@ function gtext(c, lane, vv) local(p, ps, sc) (
     p = chp(c); sc = floor(GLB[G_SCALE]);
     (sc >= 1 && p[P_SNAP]) ? (
       ps = snapg_pit(c, vv);
-      pc_name((p[P_MODE] == 1 ? p[P_MNOTE] : p[P_ROOT]) + p[P_PITCH] + ps); strcpy(#lv, #pcn);
+      pc_name(floor((p[P_MODE] == 1 ? p[P_MNOTE] : p[P_ROOT]) + p[P_PITCH] + ps + 0.5)); strcpy(#lv, #pcn);
+      cents = floor(((p[P_MODE] == 1 ? p[P_MNOTE] : p[P_ROOT]) + p[P_PITCH] + ps)*100 + 0.5) - 100*floor((p[P_MODE] == 1 ? p[P_MNOTE] : p[P_ROOT]) + p[P_PITCH] + ps + 0.5);
+      cents != 0 ? ( sprintf(#lvc, " %s%dc", (cents > 0 ? "+" : ""), cents); strcat(#lv, #lvc); );
     ) : ( lane_text(1, vv); );
   ) : ( lane_text(lane, vv); ); ); );
   #lv;
@@ -3999,7 +4048,7 @@ function draw_top() local(x, cy, chh, w, h, pos, bar, bt, bmax, rx) (
   txtl(PADX, 6*UIS, 100*UIS, 24*UIS, "PALMOS");
   inr(PADX, 4*UIS, 90*UIS, 44*UIS) ? ( hint("about Palmos and the user guide"); lclick ? ( lclick = 0; help_open = 1; help_page = 0; ); );
   gfx_setfont(4); c_faint();
-  txtl(PADX, 30*UIS, 100*UIS, 14*UIS, "v0.8.1");
+  txtl(PADX, 30*UIS, 100*UIS, 14*UIS, "v0.9.0");
   x = 112*UIS; cy = 24*UIS; chh = 22*UIS;
   lab(x, 7*UIS, 120*UIS, "METER");
   !standalone ? (
@@ -4098,8 +4147,7 @@ function draw_step(c, s, x, y, w, h, ph) local(st, n, on, grp, ce, k, cw, xx, ww
         gfx_set(1, 1, 1, 0.38); gfx_rect(x + 3*UIS, y + h - 4*UIS, max(1, (w - 6*UIS)*ce[C_VEL]), max(1, 1.5*UIS)); gfx_a = 1;
         (ce[C_PIT] != 0 && w > 20*UIS) ? (
           col(0.07, 0.07, 0.08); gfx_setfont(6);
-          ce[C_PIT] > 0 ? ( sprintf(#sp, "+%d", ce[C_PIT]); ) : ( sprintf(#sp, "%d", ce[C_PIT]); );
-          txtc(x, y, w, h - 3*UIS, #sp);
+          txtc(x, y, w, h - 3*UIS, pit_str(ce[C_PIT]));
         );
       );
     ) : (
@@ -4360,17 +4408,19 @@ function draw_rack(rb) local(gx, gw, ry, hy, vis, i, c, y, disp, sw, gp, s, x, n
   btn(1321, x + 44*UIS, hy, 50*UIS, 22*UIS, "SONG", GLB[G_SONGV]) ? ( GLB[G_SONGV] = !GLB[G_SONGV]; changed(); );
   GLB[G_SONG] ? ( col(0.45, 0.85, 0.55); gfx_circle(x + 51*UIS, hy + 11*UIS, 2.5*UIS, 1, 1); );
   inr(x + 44*UIS, hy, 50*UIS, 22*UIS) ? ( hint("SONG: show the arrangement (chain the patterns with repeats and fills)   -   green dot: SONG MODE is on, playback follows the arrangement"); );
-  x += 104*UIS;
-  toggle(1301, x, hy, 44*UIS, 22*UIS, "KEYS", GLB + G_MIN);
-  inr(x, hy, 44*UIS, 22*UIS) ? ( hint("KEYS: play the channels from a MIDI keyboard / pads (arm the track for input)  -  first channel = the note on the right"); );
-  vbox(1302, x + 46*UIS, hy, 40*UIS, 22*UIS, GLB + G_INBASE, 0, 115, 1, 12);
+  x += 100*UIS;
+  toggle(1301, x, hy, 42*UIS, 22*UIS, "KEYS", GLB + G_MIN);
+  inr(x, hy, 42*UIS, 22*UIS) ? ( hint("KEYS: play the channels from a MIDI keyboard / pads (arm the track for input)  -  first channel = the note on the right"); );
+  vbox(1302, x + 44*UIS, hy, 36*UIS, 22*UIS, GLB + G_INBASE, 0, 115, 1, 12);
   GLB[G_REC] ? ( col(0.9, 0.3, 0.3); ) : ( col(0.165, 0.175, 0.195); );
-  rr(x + 90*UIS, hy, 40*UIS, 22*UIS);
-  gfx_setfont(4); (GLB[G_REC] ? col(1, 1, 1) : col(0.84, 0.85, 0.88)); txtc(x + 90*UIS, hy, 40*UIS, 22*UIS, "REC");
-  inr(x + 90*UIS, hy, 40*UIS, 22*UIS) ? (
-    hint("REC: hits from the keyboard are written into the steps (while playing: at the playhead; stopped: at the selected step, then it moves on)");
+  rr(x + 82*UIS, hy, 33*UIS, 22*UIS);
+  gfx_setfont(4); (GLB[G_REC] ? col(1, 1, 1) : col(0.84, 0.85, 0.88)); txtc(x + 82*UIS, hy, 33*UIS, 22*UIS, "REC");
+  inr(x + 82*UIS, hy, 33*UIS, 22*UIS) ? (
+    hint("REC: hits from the keyboard are written into the steps (while playing: at the playhead, added on every loop; stopped: at the selected step, then it moves on)");
     lclick ? ( lclick = 0; GLB[G_REC] = !GLB[G_REC]; changed(); );
   );
+  toggle(1303, x + 118*UIS, hy, 33*UIS, 22*UIS, "MET", GLB + G_MET);
+  inr(x + 118*UIS, hy, 33*UIS, 22*UIS) ? ( hint("MET: metronome  -  a click on every beat while playing, higher on the first beat of the bar   -   turn it off before rendering in REAPER (it is part of the sound)"); );
   rx = gx + gw - 64*UIS;
   btn(1104, rx, hy, 64*UIS, 22*UIS, "FOLLOW", follow) ? ( follow = !follow; );
   inr(rx, hy, 64*UIS, 22*UIS) ? ( hint("when zoomed in, turn the page automatically during playback"); );
@@ -4379,12 +4429,12 @@ function draw_rack(rb) local(gx, gw, ry, hy, vis, i, c, y, disp, sw, gp, s, x, n
   btn(1102, rx + 24*UIS, hy, 40*UIS, 22*UIS, "FIT", GLB[G_ZOOM] == 0) ? ( GLB[G_ZOOM] = 0; changed(); );
   btn(1103, rx + 66*UIS, hy, 22*UIS, 22*UIS, "+", 0) ? ( zoom_step(1); changed(); );
   inr(rx, hy, 88*UIS, 22*UIS) ? ( hint("ZOOM the steps: - / fit everything / +   -   also Ctrl+wheel over the ruler; wheel over the ruler scrolls"); );
-  rx -= 76*UIS;
-  btn(1105, rx, hy, 68*UIS, 22*UIS, "GRAPH", (GLB[G_GRAPH] && !GLB[G_SONGV])) ? (
+  rx -= 70*UIS;
+  btn(1105, rx, hy, 62*UIS, 22*UIS, "GRAPH", (GLB[G_GRAPH] && !GLB[G_SONGV])) ? (
     GLB[G_SONGV] ? ( GLB[G_SONGV] = 0; GLB[G_GRAPH] = 1; ) : ( GLB[G_GRAPH] = !GLB[G_GRAPH]; );
     changed();
   );
-  inr(rx, hy, 68*UIS, 22*UIS) ? ( hint("show / hide the graph editor (velocity, pitch, cutoff, pan, decay, start of every step of the selected channel)"); );
+  inr(rx, hy, 62*UIS, 22*UIS) ? ( hint("show / hide the graph editor (velocity, pitch, cutoff, pan, decay, start of every step of the selected channel)"); );
   rx -= 84*UIS;
   ex_busy = (export_req > 0 || time_precise() - ex_sent_t < 3 || (ex_done > 0 && gmem[6] != ex_done));
   strcpy(#exl, "EXPORT");
@@ -4582,7 +4632,7 @@ function draw_graph(y, h) local(c, p, nst, s, st, sp, x, w, ce, vv, lane, scl, m
         );
       );
       wheel != 0 ? (
-        gset(c, own, lane, gget(c, own, lane) + (wheel > 0 ? 1 : -1)*lane_unit(lane));
+        gset(c, own, lane, gget(c, own, lane) + (wheel > 0 ? 1 : -1)*lane_wunit(lane));
         wheel = 0; changed();
       );
     );
@@ -5044,7 +5094,8 @@ function draw_chpanel(x, y, w, h) local(c, p, rt, kx, ky, tab, k, bx, has, hv, e
       seg(2120, rr_x + 4*(rr_bw + 4*UIS), rr_y, 110*UIS, rr_h, p + P_RRMODE, 2, "CYCLE", "RANDOM", 0, 0);
       inr(rr_x + 4*(rr_bw + 4*UIS), rr_y, 110*UIS, rr_h) ? ( hint("CYCLE: the takes play in turn   -   RANDOM: a random take, never the same one twice in a row"); );
     ) : (
-      knob(2201, kx + 0*KW, ky, p + P_VOL, 0, 1, 0.8, 0, "VELOCITY", 13);
+      knob(2201, kx + 0*KW, ky, p + P_VOL, 0, 1.6, 0.8, 0, "VELOCITY", 13);
+      ktip(kx, ky, "VELOCITY: scales the velocity of every note of this channel by the same percentage (50% = half, 200% = double, never above 127)");
       knob(2202, kx + 1*KW, ky, p + P_MCH, 1, 16, 10, 1, "CHANNEL", 6);
       knob(2203, kx + 2*KW, ky, p + P_MNOTE, 0, 127, 60, 1, "NOTE", 12);
       knob(2204, kx + 3*KW, ky, p + P_PITCH, -24, 24, 0, 1, "TRANSPOSE", 2);
@@ -5266,7 +5317,7 @@ function draw_stepedit(x, y, w, h) local(c, s, st, p, n, sp, nst, cx, cy, bx, bw
             );
           );
           wheel != 0 ? (
-            cset(ce, lane, cget(ce, lane) + (wheel > 0 ? 1 : -1)*lane_unit(lane));
+            cset(ce, lane, cget(ce, lane) + (wheel > 0 ? 1 : -1)*lane_wunit(lane));
             wheel = 0; set_shape(st, lane, 0); st[F_ON] = 1; changed();
           );
         );
@@ -5409,60 +5460,68 @@ function help_tab(i) (
 
 function help_text(i) (
   i == 0 ? (
-"#PALMOS  -  step sequencer & sampler for REAPER||Palmos (Greek for 'pulse') is a channel-rack step sequencer made for modern beat making: rolls of any density, triplets and any tuplet, 808 slides, and control of velocity, pitch, filter and pan for every single hit.||Every channel is either a SAMPLER, which plays audio inside Palmos, or MIDI OUT, which drives any instrument on another track. On top of that: patterns A to H, conditions, swing, polymeter, live playing and recording from a MIDI keyboard, export to the timeline as MIDI, pattern presets with your own library, and undo.||#How the screen is organised|- Top bar: meter, grid, bars, tempo, groove, master, position, UI size, add channel.|- Channel rack: one row per channel. Left: mute, solo, name, volume and pan. Right: the steps.|- Graph: velocity, pitch, cutoff or pan of every step of the selected channel.|- Bottom left: the sound of the selected channel. Bottom right: the selected step, its hits and lanes.||#Getting help|- Turn TIPS on (bottom right) and rest the mouse on anything: a note explains what it does.|- The line at the very bottom always shows the same help for whatever is under the mouse.||Version 0.8.1  -  made by apoplous.tech with Claude.";
+"#PALMOS  -  step sequencer & sampler for REAPER||Palmos (Greek for 'pulse') is a channel-rack step sequencer made for modern beat making: rolls of any density, triplets and any tuplet, 808 slides, and control of velocity, pitch, filter and pan for every single hit.||Every channel is either a SAMPLER, which plays audio inside Palmos, or MIDI OUT, which drives any instrument on another track. On top of that: patterns A to H, conditions, swing, polymeter, live playing and recording from a MIDI keyboard, export to the timeline as MIDI, pattern presets with your own library, and undo.||#How the screen is organised|- Top bar: meter, grid, bars, tempo, groove, master, position, UI size, add channel.|- Channel rack: one row per channel. Left: mute, solo, name, volume and pan. Right: the steps.|- Graph: velocity, pitch, cutoff or pan of every step of the selected channel.|- Bottom left: the sound of the selected channel. Bottom right: the selected step, its hits and lanes.||#Getting help|- Turn TIPS on (bottom right) and rest the mouse on anything: a note explains what it does.|- The line at the very bottom always shows the same help for whatever is under the mouse.||Version 0.9.0  -  made by apoplous.tech with the help of AI.";
   ) : ( i == 1 ? (
 "#Your first beat in two minutes|1. Press play in REAPER. The demo pattern plays (built-in kick, snare, clap, hats and 808).|2. Click a step to switch it on. Click it again to switch it off. Hold the right button and drag to erase.|3. Click a channel name to select it and hear it. Its sound is in the panel at the bottom left.|4. Load your own sounds: drag audio files from Explorer / Finder or from REAPER's Media Explorer onto a channel. Drop them on empty space to add new channels.|5. Make a hi-hat roll: rest the mouse on a step and turn the wheel down. Each notch adds a hit.|6. Shape the roll in the step editor (bottom right): pick a shape for VELOCITY or PITCH, or draw the bars.|7. Make the pattern longer with BARS (+ or x2), change the grid with GRID, the meter with METER.|8. Use another pattern (B, C ...) for the chorus, and automate the Pattern parameter in REAPER to switch.|9. Out of ideas? RANDOM BEAT (above the channel names) makes a new beat every time you press it.||#Good to know|- UNDO / REDO (bottom right, or Ctrl+Z / Ctrl+Y): up to 60 steps back. REAPER's own undo works too.|- 20 built-in sounds (3 kicks, 3 snares, 3 claps, hats, open hats, 3 808s, cowbell, tom, perc): SOUND tab, < > or click the name.|- PATTERN (left of the letters A-H): ready-made patterns, and your own library.|- Everything is saved with the REAPER project. Double-click a value box or right-click a knob to type a value.";
   ) : ( i == 2 ? (
-"#Steps|- Click: switch on and select. Click a selected step: switch off.|- Right-drag: erase.  Shift + right-click: reset the step completely.|- Wheel down / up: more / fewer hits.  Shift + wheel: velocity.  Ctrl + wheel: span.||#Split, span and triplets|- SPAN makes one step cover several grid steps. SPLIT / ROLL divides it into equal hits.|- Example: on a 1/16 grid, span 4 with 3 hits is a quarter-note triplet (or ROLLS... > Quarter-note triplet).|- Click a hit in the HITS strip to mute it: great for stutters and broken rolls.||#Per-hit lanes (for split steps)|- VELOCITY, PITCH, CUTOFF and PAN: draw with the mouse; Shift or Ctrl for fine moves; wheel for one step; double-click to reset.|- Shapes: rise, fall, up-and-down, down-and-up, random, flat and alternate (ping-pong). The box next to the name sets how far they go.|- TIMING: even, speeding up (hits get closer) or slowing down.|- GLIDE: pitch and filter move smoothly from hit to hit.||#Step options|- SLIDE: the previous note of the channel glides into this one (808).|- COND: play only on some loops. 1:4 = only the 1st of every 4 loops, 4:4 = only the 4th. FILL / !FILL: only while the FILL button is on / off.|- NUDGE moves the step a little in time, GATE sets the note length, CHANCE the probability.|- ROLLS...: ready-made rolls and triplets, and 4 slots for your own presets (saved with the project).";
+"#Steps|- Click: switch on and select. Click a selected step: switch off.|- Right-drag: erase.  Shift + right-click: reset the step completely.|- Wheel down / up: more / fewer hits.  Shift + wheel: velocity.  Ctrl + wheel: span.||#Split, span and triplets|- SPAN makes one step cover several grid steps. SPLIT / ROLL divides it into equal hits.|- Example: on a 1/16 grid, span 4 with 3 hits is a quarter-note triplet (or ROLLS... > Quarter-note triplet).|- Click a hit in the HITS strip to mute it: great for stutters and broken rolls.||#Per-hit lanes (for split steps)|- VELOCITY, PITCH, CUTOFF and PAN: draw with the mouse; Shift or Ctrl for fine moves; wheel for one step; double-click to reset.|- PITCH: drawing lands on whole semitones. Shift or Ctrl + drag tunes in cents (+0.25 = a quarter of a semitone), Shift or Ctrl + wheel moves 10 cents.|- Shapes: rise, fall, up-and-down, down-and-up, random, flat and alternate (ping-pong). The box next to the name sets how far they go.|- TIMING: even, speeding up (hits get closer) or slowing down.|- GLIDE: pitch and filter move smoothly from hit to hit.||#Step options|- SLIDE: the previous note of the channel glides into this one (808).|- COND: play only on some loops. 1:4 = only the 1st of every 4 loops, 4:4 = only the 4th. FILL / !FILL: only while the FILL button is on / off.|- NUDGE moves the step a little in time, GATE sets the note length, CHANCE the probability.|- ROLLS...: ready-made rolls and triplets, and 4 slots for your own presets (saved with the project).";
   ) : ( i == 3 ? (
-"#Sampler channels|- VOLUME, PAN, PITCH, ATTACK, DECAY (full = whole sample), START (sample offset).|- Filter OFF / LP / HP / BP with CUTOFF and RESO.|- CHOKE: channels in the same group cut each other (closed hat stops the open hat).|- CUT SELF: a new hit stops the previous one of the same channel. REVERSE plays backwards.|- ROUND ROBIN: drop up to 3 more takes of the sound; they take turns (CYCLE) or play at random.|- OUTPUT: send the channel to pins 3/4, 5/6 ... (raise the track's channel count and use receives to mix them separately).||#808 lines|- Select the 808, open the GRAPH and choose PITCH: draw the notes over the steps.|- Toggle SLIDE per step in the row under the pitch bars. The slide time is in the channel panel.|- KEY, SCALE, SNAP, ROOT (GRAPH, PITCH lane) keep the notes in key. DECAY / START lanes: per-step sample settings.||#MIDI out channels|- Switch the channel to MIDI OUT, choose its MIDI CHANNEL and NOTE.|- Route it: on the Palmos track add a send to the instrument's track, with Audio: None and MIDI: <channel> -> All. One Palmos can drive many instruments this way.|- ROLL PITCH AS: NOTES (different notes) or PITCH BEND (same note + bend: true slides on any synth).|- The CUTOFF lane can send any CC, the PAN lane sends CC10 (PAN > CC10).||#Typing values|- Right-click a knob or double-click a value box and type: -6 (dB), 2.5k (Hz), 250 ms, L30 (pan), C3 (note).";
+"#Sampler channels|- VOLUME, PAN, PITCH, ATTACK, DECAY (full = whole sample), START (sample offset).|- Filter OFF / LP / HP / BP with CUTOFF and RESO.|- CHOKE: channels in the same group cut each other (closed hat stops the open hat).|- CUT SELF: a new hit stops the previous one of the same channel. REVERSE plays backwards.|- ROUND ROBIN: drop up to 3 more takes of the sound; they take turns (CYCLE) or play at random.|- OUTPUT: send the channel to pins 3/4, 5/6 ... (raise the track's channel count and use receives to mix them separately).||#808 lines|- Select the 808, open the GRAPH and choose PITCH: draw the notes over the steps.|- Toggle SLIDE per step in the row under the pitch bars. The slide time is in the channel panel.|- Fine tuning: Shift or Ctrl + drag on a pitch bar, the PITCH box of a step or the channel's PITCH knob = cents. Right-click a knob or double-click a box to type, e.g. 0.35.|- KEY, SCALE, SNAP, ROOT (GRAPH, PITCH lane) keep the notes in key. DECAY / START lanes: per-step sample settings.||#MIDI out channels|- Switch the channel to MIDI OUT, choose its MIDI CHANNEL and NOTE.|- VELOCITY scales all the notes of the channel by the same percentage: loud notes stay louder than soft ones (up to 200%, never above 127).|- Route it: on the Palmos track add a send to the instrument's track, with Audio: None and MIDI: <channel> -> All. One Palmos can drive many instruments this way.|- ROLL PITCH AS: NOTES (different notes) or PITCH BEND (same note + bend: true slides on any synth).|- The CUTOFF lane can send any CC, the PAN lane sends CC10 (PAN > CC10).||#Typing values|- Right-click a knob or double-click a value box and type: -6 (dB), 2.5k (Hz), 250 ms, L30 (pan), C3 (note).";
   ) : ( i == 4 ? (
 "#Channel effects (FX tab, sampler channels)|- EQ: six dots on the curve. Drag a dot: left / right = frequency, up / down = boost or cut. Wheel on a mid dot: width (Q). Double-click: reset. The outer dots are low cut and high cut.|- DRIVE: analog-style saturation. A little adds warmth and punch, more turns into distortion. The volume stays matched.|- THRESH + RATIO: compressor. SIDECHAIN: let another channel push this one down (the 808 ducks under the kick).|- REVERB / DELAY: how much this channel sends to the shared reverb and delay.|- HUMANIZE: small random timing and velocity changes, different on every loop (MIDI out too).|- BYPASS FX: compare with and without the effects.||#Reverb and delay (SPACE tab, shared)|- REVERB: a plate (Dattorro). SIZE, DECAY, TONE, PRE-DELAY, LEVEL.|- DELAY: tempo-synced echo. TIME (1/32 to 1 bar, dotted, triplet), FEEDBACK, TONE, PING-PONG, LEVEL, TO REVERB.||#Random beats|- RANDOM BEAT (above the channel names): a new trap beat on every channel, built for what each channel is. Press again for another one; Ctrl+Z goes back.|- VARY: small changes, the groove stays. The arrow: only the selected channel, density, Euclidean rhythms.";
   ) : ( i == 5 ? (
 "#Patterns A to H|- Click a letter to switch (a mark under it = it has notes). Right-click: copy into it, or clear it.|- In REAPER, automate the 'Pattern' parameter of Palmos to switch patterns along the song.||#Pattern presets (the PATTERN button)|- Factory patterns: trap, drill, rage, plugg, boom bap and more. They replace the current pattern (UNDO brings it back); missing sounds are added as built-ins.|- My library: save the current pattern in one of 24 slots, load it into any pattern. With Palmos_Helper running it is kept on disk and every project shares it; without it, it stays in this project.||#Song mode|- SONG (next to the letters): chain patterns into a song, with repeats and a FILL on the last repeat. SONG MODE on: playback follows it from the start of the project. EXPORT > Song writes the whole song.|- GROOVE (top bar): swing, MPC 54-71%, shuffle, bounce, lay back, push, Dilla. Each channel has its own swing amount (SOUND tab).||#Bars, grid and zoom|- BARS: - / + to remove or add a bar, x2 to double the pattern and copy everything.|- Right-click a bar number on the ruler: copy, paste, clear or duplicate that bar.|- ZOOM - / FIT / +. Wheel over the ruler scrolls, Ctrl + wheel zooms. FOLLOW turns the page while playing.||#Meter and tempo|- METER: follow the project or pick your own (7/8, 5/4 ...), or type one. GRID can be straight or triplet.|- TEMPO: follow the project or run Palmos at its own BPM.|- Polymeter: right-click a channel name > Length, to give a channel its own loop length.||#Export to the timeline (MIDI)|- Once per session run the script Palmos_Helper (Actions > New action > Load ReaScript the first time). The dot on EXPORT turns green.|- EXPORT writes the pattern or the song at the edit cursor: one MIDI item, or one new track per channel.";
   ) : (
-"#Keyboard|If REAPER reacts to the keys instead of Palmos, enable 'Send all keyboard input to plug-in' in the FX window menu.|- Ctrl+C / Ctrl+V: copy / paste the selected step.  Del: clear it.  Enter: switch it on / off.|- Arrows: move the selection.  Shift + Left / Right: shift the whole row.|- Double-click a channel name to rename it.||#Playing and recording from a MIDI keyboard|- KEYS on: notes from the chosen note upwards play the channels (1st note = 1st channel). Arm the track and turn input monitoring on.|- REC: while playing, hits are written at the playhead; when stopped, at the selected step, which then moves on.|- Notes that don't belong to a channel pass through to the next plug-in.||#Mouse tricks|- Shift or Ctrl while dragging any control or lane = fine control.|- Double-click a knob = reset. Right-click a knob = type a value.||#Window|- UI SIZE Auto follows the window size. Fixed sizes shrink automatically if the window is too small.|- TIPS shows these notes next to the mouse. HELP opens this guide.";
+"#Keyboard|If REAPER reacts to the keys instead of Palmos, enable 'Send all keyboard input to plug-in' in the FX window menu.|- Ctrl+C / Ctrl+V: copy / paste the selected step.  Del: clear it.  Enter: switch it on / off.|- Arrows: move the selection.  Shift + Left / Right: shift the whole row.|- Double-click a channel name to rename it.||#Playing and recording from a MIDI keyboard|- KEYS on: notes from the chosen note upwards play the channels (1st note = 1st channel). Arm the track and turn input monitoring on.|- REC: while playing, hits are written at the nearest step and added on every loop (overdub); when stopped, at the selected step, which then moves on.|- MET: metronome, a click on every beat while playing (higher on the first beat of the bar). Turn it off before rendering.|- Notes that don't belong to a channel pass through to the next plug-in.||#Mouse tricks|- Shift or Ctrl while dragging any control or lane = fine control.|- Double-click a knob = reset. Right-click a knob = type a value.||#Window|- UI SIZE Auto follows the window size. Fixed sizes shrink automatically if the window is too small.|- TIPS shows these notes next to the mouse. HELP opens this guide.";
   ); ); ); ); ); );
 );
 
-function draw_help() local(w, h, x, y, i, tx, tw, th, bw, ly, lh, first, key) (
+function draw_help() local(w, h, x, y, i, tx, tw, th, bw, ly, lh, first, key, top, bot, vis, mxs, sbh, sby) (
   gfx_set(0, 0, 0, 0.6); gfx_rect(0, 0, gfx_w, gfx_h); gfx_a = 1;
-  w = min(gfx_w - 40*UIS, 860*UIS); h = min(gfx_h - 40*UIS, 640*UIS);
+  w = min(gfx_w - 30*UIS, 1000*UIS); h = min(gfx_h - 30*UIS, 740*UIS);
   x = floor((gfx_w - w)/2); y = floor((gfx_h - h)/2);
   col(0.1, 0.105, 0.12); rr(x, y, w, h);
   col(0.24, 0.25, 0.28); gfx_roundrect(x, y, w - 1, h - 1, 4*UIS);
   gfx_setfont(3); col(0.97, 0.97, 0.99); txtl(x + 22*UIS, y + 12*UIS, 120*UIS, 28*UIS, "PALMOS");
-  gfx_setfont(4); c_faint(); txtl(x + 112*UIS, y + 14*UIS, 300*UIS, 28*UIS, "user guide   v0.8.1");
+  gfx_setfont(2); c_faint(); txtl(x + 112*UIS, y + 14*UIS, 300*UIS, 28*UIS, "user guide   v0.9.0");
   btn(9001, x + w - 40*UIS, y + 14*UIS, 26*UIS, 24*UIS, "X", 0) ? ( help_open = 0; );
   i = 0; tx = x + 22*UIS;
   loop(7,
-    gfx_setfont(4); gfx_measurestr(help_tab(i), tw, th);
-    bw = tw + 22*UIS;
-    btn(9100 + i, tx, y + 50*UIS, bw, 24*UIS, help_tab(i), help_page == i) ? ( help_page = i; );
+    gfx_setfont(2); gfx_measurestr(help_tab(i), tw, th);
+    bw = tw + 24*UIS;
+    btn(9100 + i, tx, y + 50*UIS, bw, 26*UIS, help_tab(i), help_page == i) ? ( help_page = i; help_scroll = 0; );
     tx += bw + 6*UIS;
     i += 1;
   );
-  col(0.17, 0.175, 0.2); gfx_rect(x + 22*UIS, y + 84*UIS, w - 44*UIS, 1);
-  gfx_setfont(2);
+  col(0.17, 0.175, 0.2); gfx_rect(x + 22*UIS, y + 86*UIS, w - 44*UIS, 1);
+  gfx_setfont(7);
   key = help_page*100000 + floor(w) + floor(UIS*1000)*1000000;
-  key != help_key ? ( help_key = key; help_n = wrap_text(help_text(help_page), w - 56*UIS, 500, 120); );
-  ly = y + 96*UIS; lh = 17*UIS;
-  i = 0;
-  loop(help_n,
-    ly + lh < y + h - 30*UIS ? (
-      first = str_getchar(500 + i, 0);
-      first == 35 ? (
-        ly += 4*UIS;
-        gfx_setfont(5); col(0.97, 0.97, 0.99);
-        strcpy_substr(#hl, 500 + i, 1, 400);
-        txtl(x + 28*UIS, ly, w - 56*UIS, lh, #hl);
-        gfx_setfont(2);
-      ) : ( col(0.82, 0.84, 0.88); txtl(x + 28*UIS, ly, w - 56*UIS, lh, 500 + i); );
-    );
+  key != help_key ? ( help_key = key; help_n = wrap_text(help_text(help_page), w - 72*UIS, 500, 160); );
+  lh = 22*HUS; top = y + 98*UIS; bot = y + h - 34*UIS;
+  vis = max(1, floor((bot - top)/lh) - 1);
+  mxs = max(0, help_n - vis);
+  hwh != 0 ? ( help_scroll -= (hwh > 0 ? 3 : -3); hwh = 0; );
+  help_scroll = clamp(floor(help_scroll), 0, mxs);
+  ly = top; i = help_scroll;
+  while (i < help_n && ly + lh <= bot) (
+    first = str_getchar(500 + i, 0);
+    first == 35 ? (
+      i > help_scroll ? ( ly += 6*HUS; );
+      gfx_setfont(8); col(0.97, 0.97, 0.99);
+      strcpy_substr(#hl, 500 + i, 1, 400);
+      txtl(x + 30*UIS, ly, w - 72*UIS, lh, #hl);
+      gfx_setfont(7);
+    ) : ( col(0.84, 0.86, 0.9); txtl(x + 30*UIS, ly, w - 72*UIS, lh, 500 + i); );
     ly += lh; i += 1;
   );
+  // scroll bar when the page is longer than the window
+  mxs > 0 ? (
+    sbh = max(30*UIS, (bot - top)*vis/help_n); sby = top + (bot - top - sbh)*help_scroll/mxs;
+    col(0.15, 0.155, 0.175); gfx_rect(x + w - 18*UIS, top, 5*UIS, bot - top);
+    col(0.45, 0.47, 0.52); gfx_rect(x + w - 18*UIS, sby, 5*UIS, sbh);
+  );
   gfx_setfont(4); c_faint();
-  txtr(x, y + h - 26*UIS, w - 22*UIS, 18*UIS, "Esc or click outside to close");
+  txtr(x, y + h - 26*UIS, w - 22*UIS, 18*UIS, (mxs > 0 ? "wheel or arrow keys: scroll     Esc or click outside to close" : "Esc or click outside to close"));
   (lclick && !inr(x, y, w, h)) ? ( help_open = 0; lclick = 0; );
 );
 
@@ -5476,7 +5535,14 @@ TMP_ADDR = 3990;
 strcpy(#hint, "");
 help_open ? (
   hk = gfx_getchar();
-  while (hk > 0) ( hk == 27 ? ( help_open = 0; ); hk = gfx_getchar(); );
+  while (hk > 0) (
+    hk == 27 ? ( help_open = 0; );
+    hk == 30064 ? ( help_scroll -= 1; );                  // up
+    hk == 1685026670 ? ( help_scroll += 1; );             // down
+    hk == 1885828464 ? ( help_scroll -= 10; );            // page up
+    hk == 1885824110 ? ( help_scroll += 10; );            // page down
+    hk = gfx_getchar();
+  );
 ) : ( keys(); );
 
 update_geom();
@@ -5498,7 +5564,7 @@ block_tick != gfx_last_bt ? ( gfx_last_bt = block_tick; gfx_bt_t = time_precise(
   );
 );
 
-help_open ? ( hmx = mx; hmy = my; hlc = lclick; mx = -10000; my = -10000; lclick = 0; rclick = 0; wheel = 0; );
+help_open ? ( hmx = mx; hmy = my; hlc = lclick; hwh = wheel; mx = -10000; my = -10000; lclick = 0; rclick = 0; wheel = 0; );
 lib_ent > 0 ? ( lmx = mx; lmy = my; llc = lclick; mx = -10000; my = -10000; lclick = 0; rclick = 0; wheel = 0; );
 
 col(0.071, 0.075, 0.086); gfx_rect(0, 0, gfx_w, gfx_h);
