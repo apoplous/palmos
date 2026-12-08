@@ -21,6 +21,22 @@ Step sequencer και sampler για το REAPER (JSFX), φτιαγμένο γι
 
 ## Εγκατάσταση
 
+**Άμεση λήψη (v0.8.1):** [Palmos_v0.8.1.jsfx](https://github.com/apoplous/palmos/releases/download/palmos-0.8.1-standalone-0.1.1/Palmos_v0.8.1.jsfx) · [Palmos_Helper_v0.4.0.lua](https://github.com/apoplous/palmos/releases/download/palmos-0.8.1-standalone-0.1.1/Palmos_Helper_v0.4.0.lua) (προαιρετικό) · [Palmos_Standalone_v0.1.1.exe](https://github.com/apoplous/palmos/releases/download/palmos-0.8.1-standalone-0.1.1/Palmos_Standalone_v0.1.1.exe) (Windows, χωρίς REAPER) · παλιότερες εκδόσεις: [Releases](../../releases)
+
+### Με το ReaPack (προτείνεται: εγκατάσταση και ενημερώσεις με ένα κλικ)
+
+1. Αν δεν το έχεις, εγκατάστησε το [ReaPack](https://reapack.com).
+2. **Extensions > ReaPack > Import repositories...**, επικόλλησε τη διεύθυνση και πάτα OK:
+   ```
+   https://github.com/apoplous/palmos/raw/main/index.xml
+   ```
+3. **Extensions > ReaPack > Browse packages**, ψάξε `Palmos`, δεξί κλικ στο **Palmos - step sequencer and sampler** (και στο **Palmos Helper**, αν θες εξαγωγή MIDI και κοινή βιβλιοθήκη) > **Install**, και μετά **Apply**.
+4. Πρόσθεσε σε ένα track το FX **JS: Palmos Step Sequencer**. Το helper είναι στη λίστα Actions ως **Script: Palmos_Helper.lua**· τρέξ' το μία φορά σε κάθε session.
+
+Οι νέες εκδόσεις έρχονται με **Extensions > ReaPack > Synchronize packages**.
+
+### Με το χέρι
+
 1. Στο REAPER: **Options > Show REAPER resource path in explorer/finder**.
 2. Αντέγραψε το `Palmos.jsfx` στον φάκελο **Effects**.
 3. Πρόσθεσε σε ένα track το FX **JS: Palmos Step Sequencer** (F5 στη λίστα αν δεν φαίνεται).

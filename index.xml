@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ReaPack repository for Palmos. Import in REAPER: Extensions > ReaPack > Import repositories,
+     then paste https://github.com/apoplous/palmos/raw/main/index.xml -->
+<index version="1" name="Palmos">
+  <category name="Instruments">
+    <reapack name="Palmos.jsfx" type="effect" desc="Palmos - step sequencer and sampler">
+      <metadata>
+        <description><![CDATA[{\rtf1\ansi
+{\b Palmos} - step sequencer and sampler for trap beats.\par
+\par
+Channel rack style sequencer with 808 glides, rolls, triplets and per-step pitch, built-in drum sounds or your own samples, per-channel effects, reverb and delay, patterns, song mode, undo, a pattern library and MIDI export.\par
+\par
+Add it to a track as an instrument (FX browser: "Palmos Step Sequencer"). The optional "Palmos Helper" script adds MIDI export to the timeline and a pattern library shared by all projects.\par
+\par
+Free software, GPL-3.0-or-later.\par
+}]]></description>
+        <link rel="website" href="https://github.com/apoplous/palmos">GitHub</link>
+        <link rel="screenshot" href="https://raw.githubusercontent.com/apoplous/palmos/main/media/palmos-v0.8.0-screen.png">Screenshot</link>
+      </metadata>
+      <version name="0.8.1" author="apoplous" time="2026-12-08T08:28:00Z">
+        <changelog><![CDATA[Undo / redo, factory patterns and pattern library, 20 built-in sounds, Palmos Helper (MIDI export and library). Fix: the built-in 808s play C.]]></changelog>
+        <source hash="122027704619be94922561ffc11fdc95b43e71b032526f95d864c7c0a30321cdf3b6">https://raw.githubusercontent.com/apoplous/palmos/d52af640a439f79b757529ef42f6cac77a2fbdf9/Palmos.jsfx</source>
+      </version>
+    </reapack>
+  </category>
+  <category name="MIDI">
+    <reapack name="Palmos_Helper.lua" type="script" desc="Palmos Helper - MIDI export and pattern library">
+      <metadata>
+        <description><![CDATA[{\rtf1\ansi
+Background script for the {\b Palmos} plugin: writes Palmos patterns or the song to the timeline as MIDI, and keeps the pattern library (PATTERN > My library) in a file shared by all projects.\par
+\par
+Run it from the Action list ("Script: Palmos_Helper.lua"); it keeps running in the background.\par
+}]]></description>
+        <link rel="website" href="https://github.com/apoplous/palmos">GitHub</link>
+      </metadata>
+      <version name="0.4.0" author="apoplous" time="2026-12-08T08:28:00Z">
+        <changelog><![CDATA[Replaces Palmos_MIDI_Export: MIDI export plus the shared pattern library.]]></changelog>
+        <source main="main" hash="12205332529696425eaec50f6e121826c877826366edc4b4f616987f9e39436ac6e3">https://raw.githubusercontent.com/apoplous/palmos/d52af640a439f79b757529ef42f6cac77a2fbdf9/Palmos_Helper.lua</source>
+      </version>
+    </reapack>
+  </category>
+  <metadata>
+    <description><![CDATA[{\rtf1\ansi
+{\b Palmos} by apoplous: step sequencer and sampler for REAPER (JSFX), with an optional helper script.\par
+}]]></description>
+    <link rel="website" href="https://github.com/apoplous/palmos">GitHub</link>
+  </metadata>
+</index>

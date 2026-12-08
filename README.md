@@ -8,9 +8,28 @@ A step sequencer and sampler for REAPER (JSFX), built for trap beats. It works l
 
 Current version: **v0.8.1** · [apoplous.tech](https://apoplous.tech) · free software (GPL-3.0-or-later)
 
-## Download
+## Download and install
 
-From [Releases](../../releases): `Palmos_v….jsfx` for REAPER, the optional `Palmos_Helper_v….lua` script, and `Palmos_Standalone_v….exe`, a portable Windows program that runs Palmos without REAPER (see [standalone/](standalone/)).
+**Direct downloads (v0.8.1):** [Palmos_v0.8.1.jsfx](https://github.com/apoplous/palmos/releases/download/palmos-0.8.1-standalone-0.1.1/Palmos_v0.8.1.jsfx) · [Palmos_Helper_v0.4.0.lua](https://github.com/apoplous/palmos/releases/download/palmos-0.8.1-standalone-0.1.1/Palmos_Helper_v0.4.0.lua) (optional) · [Palmos_Standalone_v0.1.1.exe](https://github.com/apoplous/palmos/releases/download/palmos-0.8.1-standalone-0.1.1/Palmos_Standalone_v0.1.1.exe) (Windows, runs without REAPER, see [standalone/](standalone/)) · older versions: [Releases](../../releases)
+
+### In REAPER with ReaPack (recommended: one-click install and updates)
+
+1. If you don't have it yet, install [ReaPack](https://reapack.com).
+2. **Extensions > ReaPack > Import repositories...**, paste this address and click OK:
+   ```
+   https://github.com/apoplous/palmos/raw/main/index.xml
+   ```
+3. **Extensions > ReaPack > Browse packages**, search for `Palmos`, right-click **Palmos - step sequencer and sampler** (and, if you want MIDI export and the shared pattern library, **Palmos Helper**) > **Install**, then **Apply**.
+4. Add the FX **JS: Palmos Step Sequencer** to a track. The helper is in the Action list as **Script: Palmos_Helper.lua**; run it once per session.
+
+New versions then arrive with **Extensions > ReaPack > Synchronize packages**.
+
+### In REAPER by hand
+
+1. **Options > Show REAPER resource path in explorer/finder**.
+2. Copy the `.jsfx` file into the **Effects** folder.
+3. Add the FX **JS: Palmos Step Sequencer** to a track (press F5 in the FX list if it does not show).
+4. Optional, for MIDI export and a shared pattern library: copy the `.lua` file into the **Scripts** folder, load it with **Actions > New action > Load ReaScript**, and run it once per session.
 
 ### Running Palmos Standalone on Windows
 
@@ -36,14 +55,7 @@ Get-FileHash .\Palmos_Standalone_v0.1.1.exe -Algorithm SHA256
 | `media/` | Screenshots and audio examples |
 | `standalone/` | Palmos Standalone: a portable Windows program that runs Palmos without REAPER |
 
-## Installation
-
-1. In REAPER: **Options > Show REAPER resource path in explorer/finder**.
-2. Copy `Palmos.jsfx` into the **Effects** folder.
-3. Add the FX **JS: Palmos Step Sequencer** to a track (press F5 in the FX list if it does not show).
-4. Optional, for MIDI export and a shared pattern library: copy `Palmos_Helper.lua` into the **Scripts** folder, load it with **Actions > New action > Load ReaScript**, and run it once per session.
-
-Released files carry the version in their name (e.g. `Palmos_v0.8.0.jsfx`). In this repository the file names stay the same and each version is its own commit.
+Released files carry the version in their name (e.g. `Palmos_v0.8.1.jsfx`). In this repository the file names stay the same and each version is its own commit.
 
 ## Features
 
