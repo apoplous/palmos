@@ -1,4 +1,4 @@
-# Palmos Standalone (Windows) — work in progress
+# Palmos Standalone (Windows)
 
 A portable Windows program (one `.exe`, no installer) that runs Palmos without REAPER.
 
@@ -60,4 +60,4 @@ ysfx does not save strings in a plugin's state (`file_string` in `@serialize` is
 
 ## Licences
 
-The ysfx library is Apache-2.0 (its JUCE plugin, which we do not use, is AGPL). The other libraries for audio, MIDI and the window will be chosen with permissive licences as well, so nothing forces the program open-source or blocks selling it later.
+Palmos and Palmos Standalone are GPL-3.0-or-later. The ysfx library is Apache-2.0 (its JUCE plugin, which is not used here, is AGPL); WDL is zlib-style; miniaudio and dr_libs are public domain / MIT-0. See `THIRD_PARTY_NOTICES.md` in the repository root. Releases are built by `.github/workflows/release.yml` (run by hand), which signs `Palmos.exe` through SignPath once the project is approved.

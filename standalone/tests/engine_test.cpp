@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Dimitris (apoplous.tech)
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Tests for the standalone engine (Linux): transport, project files, "modified", MIDI export,
 // pattern library file, offline audio export (pattern, song, stems).
 // usage: engine_test <Palmos.jsfx> <work_dir>

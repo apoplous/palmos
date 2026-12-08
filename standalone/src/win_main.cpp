@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Dimitris (apoplous.tech)
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Palmos Standalone for Windows: a native window around the Palmos engine.
 //  - top bar: FILE menu, PLAY / STOP, position, level, audio device, MIDI input
 //    (tempo and meter are set in Palmos itself)
@@ -656,7 +658,8 @@ static void file_menu()
     if (r == 6) ShellExecuteW(A.wnd, L"open", A.settings_dir.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
     if (r == 7) {
         std::wstring about = L"Palmos Standalone " + widen(PALMOS_STANDALONE_VERSION) + L"\nwith Palmos " + widen(PALMOS_VERSION) +
-                             L"\n\napoplous.tech\n\nBuilt on ysfx (Apache-2.0, Jean Pierre Cimalando and contributors), WDL / EEL2 (Cockos, zlib licence) and miniaudio (public domain / MIT-0)."
+                             L"\n\napoplous.tech  -  github.com/apoplous/palmos\nFree software: GNU General Public License v3 or later, no warranty."
+                             L"\n\nBuilt on ysfx (Apache-2.0), WDL / EEL2 (Cockos, zlib licence), dr_libs and miniaudio (public domain / MIT-0). See THIRD_PARTY_NOTICES."
                              L"\n\nSettings and the pattern library are kept in:\n" + A.settings_dir;
         MessageBoxW(A.wnd, about.c_str(), L"About Palmos", MB_ICONINFORMATION);
     }

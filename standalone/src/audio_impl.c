@@ -1,3 +1,5 @@
+/* Copyright (C) 2026 Dimitris (apoplous.tech)
+   SPDX-License-Identifier: GPL-3.0-or-later */
 /* miniaudio implementation unit (public domain / MIT-0, https://github.com/mackron/miniaudio)
    Only the low-level device API is needed: playback of a stereo float stream. */
 #define MINIAUDIO_IMPLEMENTATION

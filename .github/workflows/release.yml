@@ -1,0 +1,74 @@
+name: release
+
+# Run by hand: Actions > release > Run workflow.
+# Builds Palmos.exe, signs it through SignPath when that is set up, and publishes a GitHub release with
+# Palmos_Standalone_v<x>.exe, Palmos_v<y>.jsfx, Palmos_Helper_v<z>.lua and the licence files.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    env:
+      SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the MinGW-w64 cross compiler
+        run: sudo apt-get update && sudo apt-get install -y g++-mingw-w64-x86-64-posix gcc-mingw-w64-x86-64-posix ninja-build cmake
+      - name: Build Palmos.exe
+        run: sh standalone/build_windows.sh
+      - name: Versions
+        id: ver
+        run: |
+          sv=$(sed -n 's/.*PALMOS_STANDALONE_VERSION "\(.*\)".*/\1/p' standalone/src/version.h)
+          pv=$(sed -n 's/^desc:Palmos Step Sequencer v\([0-9.]*\).*/\1/p' Palmos.jsfx)
+          hv=$(sed -n 's/^-- Palmos helper  v\([0-9.]*\).*/\1/p' Palmos_Helper.lua)
+          echo "standalone=$sv" >> "$GITHUB_OUTPUT"; echo "palmos=$pv" >> "$GITHUB_OUTPUT"; echo "helper=$hv" >> "$GITHUB_OUTPUT"
+          echo "Palmos $pv, Standalone $sv, helper $hv"
+      - name: Upload the unsigned exe
+        id: unsigned
+        uses: actions/upload-artifact@v4
+        with:
+          name: Palmos-unsigned
+          path: standalone/build/Palmos.exe
+      - name: Sign with SignPath (when set up)
+        if: env.SIGNPATH_API_TOKEN != ''
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG }}
+          github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: signed
+      - name: Assemble the release files
+        run: |
+          mkdir dist
+          exe=standalone/build/Palmos.exe
+          [ -f signed/Palmos.exe ] && exe=signed/Palmos.exe
+          cp "$exe" "dist/Palmos_Standalone_v${{ steps.ver.outputs.standalone }}.exe"
+          cp Palmos.jsfx "dist/Palmos_v${{ steps.ver.outputs.palmos }}.jsfx"
+          cp Palmos_Helper.lua "dist/Palmos_Helper_v${{ steps.ver.outputs.helper }}.lua"
+          cp LICENSE THIRD_PARTY_NOTICES.md standalone/build/THIRD_PARTY_LICENSES.txt dist/
+          ls -la dist
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tag="palmos-${{ steps.ver.outputs.palmos }}-standalone-${{ steps.ver.outputs.standalone }}"
+          signed="not signed yet"; [ -f signed/Palmos.exe ] && signed="signed (SignPath Foundation)"
+          cat > notes.md <<NOTES
+          **Palmos ${{ steps.ver.outputs.palmos }}** for REAPER and **Palmos Standalone ${{ steps.ver.outputs.standalone }}** for Windows (portable, one file; $signed).
+
+          - \`Palmos_v${{ steps.ver.outputs.palmos }}.jsfx\`: copy into REAPER's Effects folder.
+          - \`Palmos_Helper_v${{ steps.ver.outputs.helper }}.lua\`: optional REAPER script for MIDI export and the shared pattern library.
+          - \`Palmos_Standalone_v${{ steps.ver.outputs.standalone }}.exe\`: runs Palmos without REAPER (Windows 10 / 11, 64-bit).
+
+          Free software under the GNU GPL v3 or later. See the README for what is new.
+          NOTES
+          gh release create "$tag" dist/* --target "$GITHUB_SHA" --title "Palmos ${{ steps.ver.outputs.palmos }} / Standalone ${{ steps.ver.outputs.standalone }}" --notes-file notes.md
