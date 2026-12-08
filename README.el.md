@@ -8,6 +8,8 @@ Step sequencer και sampler για το REAPER (JSFX), φτιαγμένο γι
 
 Τρέχουσα έκδοση: **v0.8.1** · [apoplous.tech](https://apoplous.tech)
 
+Το Palmos το σχεδιάζει, το κατευθύνει και το δοκιμάζει ο apoplous· ο κώδικας γράφεται με τη βοήθεια AI.
+
 ## Αρχεία
 
 | Αρχείο | Τι είναι |

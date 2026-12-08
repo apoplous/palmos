@@ -19,7 +19,7 @@ Free software, GPL-3.0-or-later.\par
       </metadata>
       <version name="0.8.1" author="apoplous" time="2026-12-08T08:28:00Z">
         <changelog><![CDATA[Undo / redo, factory patterns and pattern library, 20 built-in sounds, Palmos Helper (MIDI export and library). Fix: the built-in 808s play C.]]></changelog>
-        <source hash="122027704619be94922561ffc11fdc95b43e71b032526f95d864c7c0a30321cdf3b6">https://raw.githubusercontent.com/apoplous/palmos/d52af640a439f79b757529ef42f6cac77a2fbdf9/Palmos.jsfx</source>
+        <source hash="122027704619be94922561ffc11fdc95b43e71b032526f95d864c7c0a30321cdf3b6">https://raw.githubusercontent.com/apoplous/palmos/c61fdd130432fa3bf5670a5170220a53c5973e57/Palmos.jsfx</source>
       </version>
     </reapack>
   </category>
@@ -35,7 +35,7 @@ Run it from the Action list ("Script: Palmos_Helper.lua"); it keeps running in t
       </metadata>
       <version name="0.4.0" author="apoplous" time="2026-12-08T08:28:00Z">
         <changelog><![CDATA[Replaces Palmos_MIDI_Export: MIDI export plus the shared pattern library.]]></changelog>
-        <source main="main" hash="12205332529696425eaec50f6e121826c877826366edc4b4f616987f9e39436ac6e3">https://raw.githubusercontent.com/apoplous/palmos/d52af640a439f79b757529ef42f6cac77a2fbdf9/Palmos_Helper.lua</source>
+        <source main="main" hash="12205332529696425eaec50f6e121826c877826366edc4b4f616987f9e39436ac6e3">https://raw.githubusercontent.com/apoplous/palmos/c61fdd130432fa3bf5670a5170220a53c5973e57/Palmos_Helper.lua</source>
       </version>
     </reapack>
   </category>

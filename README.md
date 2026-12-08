@@ -6,6 +6,8 @@ A step sequencer and sampler for REAPER (JSFX), built for trap beats. It works l
 
 ![Palmos v0.8.0](media/palmos-v0.8.0-screen.png)
 
+Palmos is designed, directed and tested by apoplous, and written with the help of AI.
+
 Current version: **v0.8.1** · [apoplous.tech](https://apoplous.tech) · free software (GPL-3.0-or-later)
 
 ## Download and install
